@@ -5,7 +5,7 @@
 
 ## §1 Objetivo
 
-O TuttiDash é um conjunto de ferramentas locais com que um desenvolvedor, no Mac dele, percorre **um ou mais projetos do Linear** com agentes de código em lanes paralelas: um card, um worktree git e um agente por vaga de lane de cada vez. A lane é **agnóstica de projeto**: ela não guarda dono nem configuração de projeto; o dispatcher decide, a cada card, qual projeto e qual repositório ela executa. O dispatcher leva o card até um PR em rascunho, o vigia só faz merge com prova remota e revisão aprovadas, e o notch mostra lanes, builds, testes, entregas, custo e cota. O rodízio entre projetos é sequencial por padrão; a execução simultânea é experimental e usa uma vaga por projeto. Serve a qualquer projeto cadastrado com um projeto no Linear e um ou mais repositórios no GitHub; é compartilhado como está.
+O TuttiDash é um harness de agentes de código para um desenvolvedor, no Mac dele. Ele leva cada projeto da ideia ao merge com todos os agentes presos ao mesmo norte: o wizard transforma a ideia no norte do projeto, o Brainstorm critica cada ideia contra esse norte e a quebra em cards que citam o trecho que servem, a lane executa um card por vez num worktree, o revisor julga o PR contra o card e o norte, e o vigia só faz merge com prova remota verde. O dispatcher decide projeto, repositório e card; a lane é agnóstica de projeto. O notch mostra lanes, execuções, testes, entregas, custo e cota.
 
 ## §2 Restrições inegociáveis
 
@@ -19,6 +19,7 @@ O TuttiDash é um conjunto de ferramentas locais com que um desenvolvedor, no Ma
 - R8: Nada pessoal vai para o repositório público.
 - R9: A execução obedece à cópia assinada no bundle, nunca a arquivos que a lane consegue reescrever.
 - R10: O isolamento é **lógico e por projeto**, com a mesma conta do macOS: cada lane usa worktree, log, claim e estado do projeto do card. Não há serviço paralelo nem usuário separado; as credenciais do Mac são compartilhadas.
+- R11: Todo agente que julga ou decide recebe o norte do projeto. Card de projeto com norte ativo cita o trecho que serve; sem isso, não é aprovado no Brainstorm.
 
 ## §3 Desempate
 
