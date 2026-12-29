@@ -677,6 +677,40 @@ def known_errors() -> str:
         return "(registro de erros conhecidos indisponível agora)"
 
 
+TETO_NORTE_REVISOR = 4000
+
+
+def norte_para_revisor(rdir) -> str:
+    """§1 a §4 do norte do projeto, lidos da `origin/main` (o glossário fica de fora).
+
+    É a mesma fatia que o Brainstorm usa para gerar os cards: o revisor julga o PR contra o
+    texto que o card citou em «Norte servido». Sem norte, o prompt diz isso e a revisão segue."""
+    caminho = str(getattr(projeto(), "norte", "") or "")
+    if not caminho:
+        return "(o projeto não tem norte no cadastro)"
+    try:
+        texto = sh(["git", "show", f"origin/main:{caminho}"], cwd=rdir, timeout=30)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        log(f"norte para o revisor: {exc}")
+        return "(o norte não está na origin/main deste repositório)"
+    corte = texto.find("## §5")
+    if corte >= 0:
+        texto = texto[:corte]
+    texto = texto.strip()
+    if not texto:
+        return "(o norte está vazio na origin/main)"
+    return texto[:TETO_NORTE_REVISOR] + ("\n…(cortado)" if len(texto) > TETO_NORTE_REVISOR else "")
+
+
+def nome_do_revisor(agente: str) -> str:
+    """Nome do agente que revisa, para o prompt. Antes o texto dizia «você é Claude» mesmo
+    quando a revisão caía na reserva (Codex, OpenCode…)."""
+    try:
+        return catalogo.rotulo(agente) or agente
+    except Exception:  # noqa: BLE001 — agente fora do catálogo: vale o nome cru
+        return agente
+
+
 def done_state_id(team_issue: dict) -> str | None:
     nodes = linear(proxy_linear.consulta("estados_do_card"), {"id": team_issue["id"]})["issue"]["team"]["states"]["nodes"]
     for n in nodes:
@@ -3168,7 +3202,7 @@ def review_pr(key: str, repo: dict, pr: dict, st: dict, diary: list[str]) -> boo
             sha=pr["headRefOid"], sha7=pr["headRefOid"], merge_state=pr.get("mergeStateStatus"),
             card=card or "(nenhum no título/branch)", card_desc=(ci or {}).get("description", "")[:6000] or "(sem card)",
             card_comments=fmt_comments(ci), stat=stat, protected=", ".join(protected()), lane=lane,
-            known_errors=known_errors(),
+            known_errors=known_errors(), norte=norte_para_revisor(rdir), revisor=nome_do_revisor(rev),
             same_model=(" O revisor é do mesmo fornecedor da lane que escreveu o PR: diga no topo que é "
                         "pré-review (mesmo fornecedor).") if mesmo else "",
         )

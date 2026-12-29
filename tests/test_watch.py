@@ -403,6 +403,55 @@ class ManterMapaTest(unittest.TestCase):
         self.assertEqual(self.paineis, [])
 
 
+class NorteParaORevisor(unittest.TestCase):
+    """O revisor julga o PR contra o mesmo norte que o card citou."""
+
+    def setUp(self):
+        self.antes = (watch.sh, watch.projeto)
+        self.addCleanup(lambda: (setattr(watch, "sh", self.antes[0]), setattr(watch, "projeto", self.antes[1])))
+        self.pedidos = []
+
+    def com(self, norte_no_cadastro, saida=None, erro=None):
+        watch.projeto = lambda: types.SimpleNamespace(norte=norte_no_cadastro, protegidos=[])
+
+        def sh(args, cwd=None, timeout=120, inp=None, check=True):
+            self.pedidos.append(args)
+            if erro:
+                raise erro
+            return saida or ""
+        watch.sh = sh
+        return watch.norte_para_revisor(Path("."))
+
+    def test_le_da_origin_main_e_corta_o_glossario(self):
+        texto = self.com("docs/produto/caminho.md",
+                         "# Norte\n\n## §2 Restrições\n- R1: nada pessoal\n\n## §5 Glossário\n- lane: faixa\n")
+        self.assertEqual(self.pedidos, [["git", "show", "origin/main:docs/produto/caminho.md"]])
+        self.assertIn("R1: nada pessoal", texto)
+        self.assertNotIn("Glossário", texto)
+
+    def test_projeto_sem_norte_nao_chama_o_git(self):
+        self.assertEqual(self.com(""), "(o projeto não tem norte no cadastro)")
+        self.assertEqual(self.pedidos, [])
+
+    def test_norte_fora_da_main_nao_derruba_a_revisao(self):
+        texto = self.com("docs/produto/caminho.md", erro=RuntimeError("git show… (128)"))
+        self.assertEqual(texto, "(o norte não está na origin/main deste repositório)")
+        self.assertEqual(self.com("docs/produto/caminho.md", "  \n"), "(o norte está vazio na origin/main)")
+
+    def test_norte_comprido_tem_teto(self):
+        texto = self.com("docs/produto/caminho.md", "x" * (watch.TETO_NORTE_REVISOR * 2))
+        self.assertTrue(texto.endswith("…(cortado)"))
+        self.assertLess(len(texto), watch.TETO_NORTE_REVISOR + 20)
+
+    def test_prompt_do_revisor_recebe_o_norte_e_o_nome_de_quem_revisa(self):
+        texto = watch.prompt("revisor")
+        self.assertIn("{norte}", texto)
+        self.assertIn("você é o revisor {revisor}", texto)
+        self.assertNotIn("você é Claude", texto)
+        self.assertEqual(watch.nome_do_revisor("agente-que-nao-existe"), "agente-que-nao-existe")
+        self.assertEqual(watch.nome_do_revisor("claude"), "Claude Code")
+
+
 if __name__ == "__main__":
     unittest.main()
 

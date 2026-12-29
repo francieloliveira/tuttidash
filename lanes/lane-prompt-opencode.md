@@ -4,6 +4,6 @@ Você não tem pessoa do outro lado desta sessão. Não pergunte, não peça con
 
 Se faltar uma decisão de produto, grave needs_dono no result.json e pare. Problema de ambiente não é needs_dono: siga a regra do prompt principal.
 
-Não rode build nem suíte. O campo tests diz ao dispatcher o que provar.
+Não rode build nem suíte. O campo tests diz quais suítes cobrem a mudança.
 
 Entregue commits locais e o result.json. Sem pergunta no meio e sem pergunta no fim.

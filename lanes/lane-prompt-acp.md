@@ -12,7 +12,5 @@ inteira** e o card vai para `lane:falhou`. Siga à risca:
 - **Sem rede:** nada de busca na web, `curl` ou download. Sem MCP.
 - Se precisar de algo fora disso para cumprir o card, **não tente**: grave
   `.lane/result.json` com `needs_dono` explicando o que faltou.
-- **Prova:** não rode build nem suíte. A prova é do dispatcher; liste as suítes em
-  `tests` no `result.json`.
-
-Você não tem pessoa do outro lado desta sessão. Não pergunte e não peça confirmação.
+- **Prova:** não rode build nem suíte. A prova é o check remoto; liste em `tests`, no
+  `result.json`, as suítes que cobrem a mudança.

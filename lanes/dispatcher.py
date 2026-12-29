@@ -102,6 +102,10 @@ try:
     import privacidade  # noqa: E402  privacidade por modelo do OpenCode (21/10/2026)
 except ModuleNotFoundError:  # pragma: no cover - sem o módulo: lanes do OpenCode ficam fechadas
     privacidade = None
+try:
+    import revisao_ia  # noqa: E402  só a redação de segredo, a mesma do comentário do revisor
+except ModuleNotFoundError:  # pragma: no cover - sem o módulo: as notas da lane não são publicadas
+    revisao_ia = None
 
 # --- Workspace Linear ---------------------------------------------------------
 # Nenhum id no código (FRA-565): vêm da config (`linear.*`), do cache
@@ -5154,13 +5158,65 @@ def ler_pr_aberto(wt: Path, branch: str) -> Optional[dict]:
     return data
 
 
+#: O que a lane declara no `result.json` além do resumo. Sem isto, `decisions` e
+#: `residual_risk` morriam no worktree: o prompt pedia, o agente escrevia e nem o
+#: revisor nem o dono liam. Cada campo vira uma seção do PR e do comentário do card.
+NOTAS_DA_LANE = (
+    ("decisions", "Decisões da lane"),
+    ("residual_risk", "Risco residual"),
+    ("tests", "Suítes que cobrem a mudança"),
+)
+MAX_NOTAS_POR_CAMPO = 8
+TETO_NOTA = 500
+
+
+def _linhas_de_nota(valor) -> list:
+    """Campo do `result.json` como linhas curtas. É texto do agente: uma linha por item,
+    sem quebra (não abre título nem bloco no markdown do PR) e com teto."""
+    if isinstance(valor, (str, int, float)) and not isinstance(valor, bool):
+        valor = [valor]
+    if not isinstance(valor, list):
+        return []
+    linhas = []
+    for item in valor:
+        if isinstance(item, (dict, list)):
+            item = json.dumps(item, ensure_ascii=False, sort_keys=True)
+        texto = " ".join(str(item).split())
+        if texto:
+            linhas.append(texto[:TETO_NOTA])
+    return linhas[:MAX_NOTAS_POR_CAMPO]
+
+
+def texto_publicavel(texto) -> str:
+    """Texto do agente que vai para o PR ou para o card, com segredo redigido."""
+    texto = str(texto or "")
+    return revisao_ia.redigir(texto) if revisao_ia is not None else texto
+
+
+def notas_da_lane(res: Optional[dict]) -> str:
+    """Decisões, risco residual e suítes que a lane declarou, em markdown. Vazio = nada.
+
+    O texto sai do agente e vai para lugar público (PR) e para o card: passa pela mesma
+    redação de segredo do comentário do revisor. Sem o módulo de redação, não publica."""
+    if not isinstance(res, dict) or revisao_ia is None:
+        return ""
+    blocos = []
+    for campo, titulo in NOTAS_DA_LANE:
+        linhas = _linhas_de_nota(res.get(campo))
+        if linhas:
+            blocos.append(f"**{titulo}**\n" + "\n".join(f"- {revisao_ia.redigir(l)}" for l in linhas))
+    return "\n\n".join(blocos)
+
+
 def corpo_do_rascunho(st: dict, res: dict, arquivos: list) -> str:
     lista = "\n".join(f"- {a}" for a in (arquivos or [])[:30])
+    notas = notas_da_lane(res)
     return (
         f"{st['card']}: {st['title']}\n\n"
-        f"{res.get('summary', '')}\n\n"
+        f"{texto_publicavel(res.get('summary', ''))}\n\n"
         f"Executado pela lane:{st['lane']} (esforço {st['effort']}).\n\n"
-        f"Arquivos:\n{lista}\n\n"
+        + (f"{notas}\n\n" if notas else "")
+        + f"Arquivos:\n{lista}\n\n"
         "Rascunho. O card só vai para In Review quando o check "
         f"`{NOME_CHECK_REMOTO}` estiver verde no SHA completo do head.\n"
     )
@@ -5241,6 +5297,10 @@ def fechar_com_prova_remota(st: dict, wt: Path, res: dict, g: dict) -> Optional[
         ]
         if check:
             linhas.append(f"Check: {check}")
+        notas = notas_da_lane(res)
+        if notas:
+            # O revisor lê os comentários do card: é por aqui que ele vê o que a lane decidiu.
+            linhas += ["", notas]
         linhas += ["", "O card foi para In Review."]
         registrar_prova_remota(st, "verde", sha)
         linear(MUT_COMMENT, {"id": st["issue_id"], "body": "\n".join(linhas)})
@@ -5321,7 +5381,7 @@ def finalize(st: dict) -> Optional[str]:
         resume = resume_line(st)
         aplicar_label(st["issue_id"], LABEL_DONO_ID, OWNER_LABEL)
         linear(MUT_COMMENT, {"id": st["issue_id"], "body":
-            f"✋ **lane:{st['lane']}** parou e precisa do dono.\n\n**Motivo:** {res.get('reason', '—')}\n\n"
+            f"✋ **lane:{st['lane']}** parou e precisa do dono.\n\n**Motivo:** {texto_publicavel(res.get('reason')) or '—'}\n\n"
             + (f"Trabalho parcial enviado na branch `{st['branch']}` ({g['sha']}).\n" if g["new"] else "")
             + (f"\n{resume}\n" if resume else "")
             + f"Para retomar: responder no card e remover a label `{OWNER_LABEL}`."})

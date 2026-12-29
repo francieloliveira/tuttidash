@@ -39,4 +39,5 @@
 - Desativar uma lane não grava `enabled` direto nem cria PAUSE.
 - Limite de conta com fonte oficial ou local: billing do GitHub Copilot e base local de sessão do OpenCode.
 - Assinatura e perfil pessoais do build ficam em `.env`, fora do git.
+- Contrato entre agentes: norte (wizard) → ideia e cards (Brainstorm) → lane → revisor → triagem. Cada elo lê o que o anterior escreve: as seções do card (`CardBrainstorm`), os campos do `result.json` (`NOTAS_DA_LANE` leva decisões e risco residual ao PR e ao card) e o norte §1 a §4 (conversa do Brainstorm, histórias e revisor recebem o mesmo texto). `tests/test_coerencia_agentes.py` falha quando um elo muda o vocabulário e o seguinte não acompanha.
 - A `main` é protegida no GitHub (Settings › Branches), não por código: todo merge entra por PR com os checks `testes`, `prova-remota` e `vigia-py39` verdes, sem bypass (`enforce_admins`), sem force-push e sem apagar a branch. A aprovação do [Revisor] não é trava do GitHub: é regra do norte (R3), cumprida pelo vigia; pedido direto do dono pode pulá-la com prova verde e diff seguro.
