@@ -37,6 +37,9 @@ final class EstadoWizardNorte: ObservableObject {
     @Published var sugerindo: Int?
     @Published var erro: String?
     @Published var motor: Motor?
+    /// A ideia do projeto, nas palavras do dono. Vai no prompt do rascunho: repositório novo
+    /// quase não tem o que ler, e é da ideia que sai o primeiro objetivo.
+    @Published var ideia = ""
     // Ollama
     @Published var ollamaInstalado = OllamaLocal.instalado()
     @Published var ollamaNoAr = false
@@ -46,6 +49,11 @@ final class EstadoWizardNorte: ObservableObject {
     init(projeto: ProjetoCadastro, aoGravar: @escaping () -> Void) {
         self.projeto = projeto
         self.aoGravar = aoGravar
+        // O esboço que está no Brainstorm deste projeto já é a ideia: o dono não digita de novo.
+        let brainstorm = SessaoBrainstorm.compartilhada
+        if brainstorm.projetoEscolhido == projeto.id {
+            ideia = brainstorm.ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
     }
 
     var repo: URL {
@@ -89,7 +97,8 @@ final class EstadoWizardNorte: ObservableObject {
         motor = .agente
         fase = .rascunhando(String(localized: "O agente do Brainstorm está lendo o repositório…"))
         do {
-            aplicar(try await AgenteBrainstorm.rascunharNorte(nome: projeto.nome, repo: repo, respostas: textoRespostas))
+            aplicar(try await AgenteBrainstorm.rascunharNorte(nome: projeto.nome, repo: repo,
+                                                              respostas: textoRespostas, ideia: ideia))
         } catch {
             if AgenteBrainstorm.ehFaltaDeConta(error) {
                 fase = .semConta
@@ -125,7 +134,7 @@ final class EstadoWizardNorte: ObservableObject {
         motor = .ollama(modelo)
         fase = .rascunhando(String(localized: "O \(modelo) está escrevendo o rascunho no Ollama deste Mac…"))
         let pedido = NorteRascunho.prompt(nome: projeto.nome, leitura: NorteRascunho.lerRepositorio(repo),
-                                          respostas: textoRespostas)
+                                          respostas: textoRespostas, ideia: ideia)
         do {
             let bruto = try await OllamaWizard.gerar(modelo: modelo, sistema: NorteRascunho.sistema, prompt: pedido)
             guard let r = NorteRascunho.ler(bruto) else {
@@ -244,6 +253,13 @@ struct WizardNorteSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(String(localized: "O rascunho sai do que o repositório mostra (README, AGENTS.md/CLAUDE.md, manifestos, testes). O que não der para deduzir vira pergunta para você."))
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(String(localized: "Ideia do projeto (opcional)")).font(.callout.weight(.medium))
+                Text(String(localized: "Em poucas frases: para quem é, que resultado entrega e o que não pode acontecer. Projeto novo quase não tem o que ler no repositório; é daqui que sai o primeiro objetivo. O que o agente deduzir da ideia chega como palpite, para você marcar."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                TextEditor(text: $estado.ideia)
+                    .font(.callout)
+                    .frame(minHeight: 90, maxHeight: 160)
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.3)))
                 HStack {
                     Button(String(localized: "Rascunhar com o agente")) { Task { await estado.rascunharComAgente() } }
                         .buttonStyle(.borderedProminent)

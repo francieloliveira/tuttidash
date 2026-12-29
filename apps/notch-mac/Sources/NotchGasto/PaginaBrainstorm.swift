@@ -523,9 +523,9 @@ struct PaginaBrainstorm: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(["Explorar riscos", "Quais fluxos principais?", "Simplificar escopo", "Métricas de sucesso"], id: \.self) { q in
-                        Button { enviar(texto: q) } label: {
-                            Text(q)
+                    ForEach(LenteBrainstorm.disponiveis(temNorte: norteNaConversa)) { lente in
+                        Button { enviar(texto: lente.rotulo, pedido: lente.pedido) } label: {
+                            Text(lente.rotulo)
                                 .font(.system(size: 10.5, weight: .medium, design: .rounded))
                                 .foregroundStyle(Aurora.texto2)
                                 .padding(.horizontal, 10)
@@ -535,6 +535,7 @@ struct PaginaBrainstorm: View {
                         }
                         .buttonStyle(Pressionavel())
                         .disabled(perguntasEmVoo > 0)
+                        .help(lente.pedido)
                     }
                 }
             }
@@ -670,11 +671,18 @@ struct PaginaBrainstorm: View {
     }
 
     /// `texto` pronto (atalho). `nil` lê o campo do chat. A idéia vai no prompt, não no balão.
-    private func enviar(texto: String?) {
+    /// O norte do projeto está ativo e vai na conversa: a lente que depende dele aparece.
+    private var norteNaConversa: Bool {
+        !contexto.norte.isEmpty && sessao.avisoNorte == nil
+    }
+
+    /// `pedido`: o que o agente recebe quando o balão mostra só o rótulo de uma lente.
+    private func enviar(texto: String?, pedido: String? = nil) {
         let ideia = ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines)
-        let digitado = (texto ?? chatInput).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !digitado.isEmpty, perguntasEmVoo == 0 else { return }
-        messages.append(ChatMessage(isAgent: false, text: digitado))
+        let mostrado = (texto ?? chatInput).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !mostrado.isEmpty, perguntasEmVoo == 0 else { return }
+        let digitado = pedido?.trimmingCharacters(in: .whitespacesAndNewlines) ?? mostrado
+        messages.append(ChatMessage(isAgent: false, text: mostrado))
         chatInput = ""
         let historico = messages
         let historias = stories.map { "\($0.title) [\($0.esforco.rawValue)/\($0.lane)]" }
@@ -1398,13 +1406,18 @@ enum AgenteBrainstorm {
                           historico: [ChatMessage], contexto: ContextoBrainstorm) async throws -> String {
         guard let repo = repoDo(contexto) else { throw Falha.semRepo }
         let fala = historico.map { (agente: $0.isAgent, texto: $0.text) }
-        let completo = BrainstormCLI.prompt(mensagem: mensagem, ideia: ideia, historias: historias,
-                                             historico: fala, retomando: false)
         let curto = BrainstormCLI.prompt(mensagem: mensagem, ideia: ideia, historias: historias,
                                           historico: fala, retomando: true)
         let preferida = cliPreferido()
+        let norteDoProjeto = contexto.norte
         return try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
+                // O norte é o mesmo que os cards recebem (§1 a §4 da origin/main): quem critica a
+                // ideia vê a régua que vai julgar o card. A leitura chama o git, fora da tela.
+                let norte = norteDoProjeto.isEmpty
+                    ? nil : CardBrainstorm.contexto(repo: repo, norte: norteDoProjeto).norte
+                let completo = BrainstormCLI.prompt(mensagem: mensagem, ideia: ideia, historias: historias,
+                                                     historico: fala, retomando: false, norte: norte)
                 do {
                     cont.resume(returning: try responderSync(repo: repo, preferida: preferida,
                                                               completo: completo, curto: curto,
@@ -1461,9 +1474,10 @@ enum AgenteBrainstorm {
     /// Rascunho do norte no wizard de projeto. Lê o repositório do próprio projeto (não o do
     /// Brainstorm) e não abre o login sozinho: sem conta, o wizard oferece login, Ollama ou
     /// escrever à mão. Resposta sem nenhuma seção reconhecida vira `Falha.vazio`.
-    static func rascunharNorte(nome: String, repo: URL, respostas: String) async throws -> NorteRascunho.Rascunho {
+    static func rascunharNorte(nome: String, repo: URL, respostas: String,
+                               ideia: String = "") async throws -> NorteRascunho.Rascunho {
         let leitura = NorteRascunho.lerRepositorio(repo)
-        let pedido = NorteRascunho.prompt(nome: nome, leitura: leitura, respostas: respostas)
+        let pedido = NorteRascunho.prompt(nome: nome, leitura: leitura, respostas: respostas, ideia: ideia)
         let preferida = cliPreferido()
         return try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {

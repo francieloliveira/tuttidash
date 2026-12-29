@@ -226,14 +226,29 @@ public enum NorteRascunho {
     Nas seções 2 a 5, um item por linha (no Desempate, numerado em ordem de prioridade). \
     Cada item termina com "(fonte: arquivo)" ou começa com "palpite:". O dono marca item por item.
     Cada pergunta começa com a seção que ela resolve, por exemplo "[§2]".
+    Quando vier a «Ideia do dono», ela diz o que o projeto quer ser: use-a no Objetivo, com \
+    "(fonte: ideia do dono)". Restrição, desempate ou proibição que você deduzir dela é palpite \
+    até o dono marcar. O material do repositório diz o que já existe; a ideia diz para onde vai.
     Português. Devolva só os blocos NORTE: e PERGUNTAS:, sem texto antes ou depois.
     """
 
-    public static func prompt(nome: String, leitura: String, respostas: String) -> String {
+    /// Teto da ideia no prompt: é um parágrafo ou dois, não um documento.
+    public static let tetoIdeia = 3_000
+
+    /// `ideia`: o esboço que o dono escreveu (ou trouxe do Brainstorm). Repositório novo quase
+    /// não tem material; com a ideia, o primeiro norte já sai com objetivo e palpites para marcar.
+    public static func prompt(nome: String, leitura: String, respostas: String, ideia: String = "") -> String {
         let r = respostas.trimmingCharacters(in: .whitespacesAndNewlines)
+        let i = ideia.trimmingCharacters(in: .whitespacesAndNewlines)
+        let blocoIdeia = i.isEmpty ? "" : """
+
+        Ideia do dono (a intenção do projeto, nas palavras dele):
+        \(cortar(i, teto: tetoIdeia))
+
+        """
         return """
         Projeto: \(nome.trimmingCharacters(in: .whitespacesAndNewlines))
-
+        \(blocoIdeia)
         Material do repositório:
         \(leitura)
 

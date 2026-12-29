@@ -39,9 +39,9 @@ ERROS_CONHECIDOS: tuple[dict, ...] = (
     {
         "codigo": "E5",
         "titulo": "Comando proibido / prova fora do dispatcher",
-        "resumo": "O agente roda build, testes ou `safe_xcodebuild.sh`; a prova é sempre do dispatcher.",
+        "resumo": "O agente roda build, testes ou o comando de prova do projeto; a prova nunca é do agente.",
         "causa": "Confusão sobre quem executa a prova.",
-        "acao": "Não rodar: entregar commits e deixar o dispatcher provar.",
+        "acao": "Não rodar: entregar commits e o result.json; a prova é o check remoto do PR.",
     },
     {
         "codigo": "E13",
@@ -68,8 +68,8 @@ ERROS_CONHECIDOS: tuple[dict, ...] = (
         "codigo": "E22",
         "titulo": "Prova sem evidência",
         "resumo": "Exit 0 sem a linha de prova na última tentativa; log vazio ou com 0 testes; unittest sem OK.",
-        "causa": "O agente afirmou a prova sem rodar a suíte, ou entregou formato que o dispatcher não aceita.",
-        "acao": "Quem roda a prova é o dispatcher: o agente entrega código, commits e result.json.",
+        "causa": "O agente afirmou a prova sem evidência, ou entregou formato que o dispatcher não aceita.",
+        "acao": "A prova é o check remoto do PR: o agente entrega código, commits e result.json.",
     },
 )
 

@@ -10,9 +10,9 @@ Card {card}: {title} (estado: {state})
 {comments}
 ## Fim do log da lane ({log_name})
 {log_tail}
-## Erros conhecidos das lanes (E1, E2, …)
+## Erros conhecidos das lanes (código E#)
 {known_errors}
-A lista vem da fonte única: o registro canônico `gasto_lanes/erros_conhecidos.py` (E3, E5, E13, E14, E19, E22) ou o documento do Linear do projeto.
+A lista acima vem da fonte única: o registro canônico `gasto_lanes/erros_conhecidos.py` ou o documento do Linear do projeto. Cite só código que está nela.
 
 Diga em até 12 linhas: causa provável (cite o E# do registro se for um erro conhecido), o que a lane deve fazer diferente na próxima
 rodada (instrução curta que entra no card) e se o trabalho já feito na branch pode ser aproveitado.
@@ -21,7 +21,10 @@ projeto em `projetos`): texto velho é causa válida — peça a atualização d
 O campo `tests` do result.json deve ser suíte que o comando de prova do projeto roda (ex.: módulo Python `tests.*`,
 nunca um alvo Swift quando a prova é `python3 -m unittest`).
 Na PENÚLTIMA linha, a instrução para a lane, numa linha só, começando por `INSTRUCAO:` (o vigia cola
-essa linha no topo da DESCRIÇÃO do card; a lane não lê comentários). Ex.: `INSTRUCAO: um comando por vez, sem &&.`
+essa linha no topo da DESCRIÇÃO do card: a lane lê a descrição inteira e só os comentários mais recentes).
+Ex.: `INSTRUCAO: um comando por vez, sem &&.` A instrução diz COMO cumprir o card. Ela não muda o aceite, não
+manda a lane fazer o que o card lista em «Fora de escopo», tocar caminho protegido nem editar o norte: se a
+saída exigir isso, a decisão é `chamar_dono`.
 Na ÚLTIMA linha, exatamente uma destas:
 DECISAO: voltar_fila        (a causa é contornável; o vigia remove {label} e o card volta para a fila)
 DECISAO: chamar_dono        (só se depender de algo que só o dono faz: aparelho na mão, conta, decisão de produto)

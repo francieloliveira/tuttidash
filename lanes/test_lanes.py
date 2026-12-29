@@ -2412,9 +2412,13 @@ class LaneParadaEPrompts(unittest.TestCase):
         self.assertIn("não é needs_dono", texto)
         self.assertIn("Problema de ambiente", texto)
         self.assertIn("Não rode o build", texto)
-        self.assertIn("Executed N tests, with 0 failures", texto)
-        self.assertIn("Ran N tests", texto)
-        self.assertIn("Quem roda a prova é o dispatcher", texto)
+        # FRA-611: a prova local saiu do fechamento. O prompt não pode prometer ao agente
+        # uma prova do dispatcher que não decide mais nada (norte, §3.1 e §4).
+        self.assertNotIn("Executed N tests", texto)
+        self.assertNotIn("Quem roda a prova é o dispatcher", texto)
+        self.assertIn("check remoto `prova-remota`", texto)
+        self.assertIn("SHA completo do head", texto)
+        self.assertIn("Prova local e `done` não autorizam nada", texto)
         for linha in texto.splitlines():
             baixa = linha.lower()
             if any(p in baixa for p in ("rode o build", "rode a suíte", "rode a suite", "rode a prova")):
@@ -2508,6 +2512,65 @@ class PromptNorteEDuvida(unittest.TestCase):
         for caso in ("- Local:", "- Mudança de card:", "- Conflito com o norte:"):
             self.assertIn(caso, texto)
         self.assertNotIn("?", texto, "o mesmo texto vai para a opencode, que não pergunta")
+
+
+class NotasDaLane(unittest.TestCase):
+    """`decisions`, `residual_risk` e `tests` do result.json chegam ao PR e ao card.
+
+    O prompt pedia os três campos e o dispatcher só usava `summary`: o revisor e o dono
+    não ficavam sabendo o que a lane decidiu."""
+
+    RES = {"status": "done", "summary": "feito",
+           "decisions": ["usei a fila que já existia", {"campo": "x"}],
+           "residual_risk": "sem teste de rede",
+           "tests": ["tests.test_fila"]}
+
+    def test_cada_campo_vira_secao(self):
+        notas = d.notas_da_lane(self.RES)
+        self.assertIn("**Decisões da lane**\n- usei a fila que já existia", notas)
+        self.assertIn('- {"campo": "x"}', notas)
+        self.assertIn("**Risco residual**\n- sem teste de rede", notas)
+        self.assertIn("**Suítes que cobrem a mudança**\n- tests.test_fila", notas)
+
+    def test_sem_campo_nao_ha_nota(self):
+        self.assertEqual(d.notas_da_lane({"status": "done", "summary": "x"}), "")
+        self.assertEqual(d.notas_da_lane({"decisions": [], "residual_risk": "  ", "tests": None}), "")
+        self.assertEqual(d.notas_da_lane(None), "")
+        self.assertEqual(d.notas_da_lane({"decisions": True}), "")
+
+    def test_texto_do_agente_nao_abre_titulo_nem_estoura(self):
+        notas = d.notas_da_lane({"decisions": ["linha um\n# Título falso\n- item falso", "x" * 5000]
+                                 + [f"d{i}" for i in range(20)]})
+        linhas = notas.splitlines()
+        self.assertEqual(linhas[0], "**Decisões da lane**")
+        self.assertEqual(linhas[1], "- linha um # Título falso - item falso")
+        self.assertEqual(len(linhas[2]), 2 + d.TETO_NOTA)
+        self.assertEqual(len(linhas) - 1, d.MAX_NOTAS_POR_CAMPO)
+
+    def test_segredo_e_redigido(self):
+        chave = "gh" + "p_" + "a" * 24
+        notas = d.notas_da_lane({"residual_risk": f"deixei o token {chave} no log"})
+        self.assertNotIn(chave, notas)
+        self.assertIn("[redigido]", notas)
+
+    def test_resumo_e_motivo_passam_pela_redacao(self):
+        chave = "gh" + "p_" + "b" * 24
+        st = {"card": "ABC-1", "title": "Fila", "lane": "claude", "effort": "medio"}
+        corpo = d.corpo_do_rascunho(st, {"summary": f"usei {chave}"}, [])
+        self.assertNotIn(chave, corpo)
+        self.assertIn("usei [redigido]", corpo)
+        self.assertEqual(d.texto_publicavel(None), "")
+        self.assertEqual(d.texto_publicavel("sem segredo"), "sem segredo")
+
+    def test_rascunho_do_pr_traz_as_notas(self):
+        st = {"card": "ABC-1", "title": "Fila", "lane": "claude", "effort": "medio"}
+        corpo = d.corpo_do_rascunho(st, self.RES, ["a.py"])
+        self.assertIn("**Decisões da lane**", corpo)
+        self.assertLess(corpo.index("feito"), corpo.index("**Decisões da lane**"))
+        self.assertLess(corpo.index("**Risco residual**"), corpo.index("Arquivos:"))
+        seco = d.corpo_do_rascunho(st, {"summary": "feito"}, ["a.py"])
+        self.assertNotIn("Decisões da lane", seco)
+        self.assertIn("feito\n\nExecutado pela lane:claude (esforço medio).\n\nArquivos:\n- a.py", seco)
 
 
 class ClassificacaoDeEsforco(unittest.TestCase):
