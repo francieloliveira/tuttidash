@@ -193,7 +193,7 @@ struct PaginaBrainstorm: View {
         }
         .sheet(item: $sessao.editingStory) { story in
             let nova = !stories.contains { $0.id == story.id }
-            EditStorySheet(story: story, lanes: lanes, criando: nova, onSave: { updated in
+            EditStorySheet(story: story, lanes: lanes, criando: nova, norteAtivo: norteNaConversa, onSave: { updated in
                 if let updated {
                     if let index = stories.firstIndex(where: { $0.id == updated.id }) {
                         stories[index] = updated
@@ -910,8 +910,8 @@ struct PaginaBrainstorm: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if !story.wrappedValue.faltando.isEmpty {
-                        Text("Falta: " + story.wrappedValue.faltando.map(\.rawValue).joined(separator: ", "))
+                    if !story.wrappedValue.faltando(norteAtivo: norteNaConversa).isEmpty {
+                        Text("Falta: " + story.wrappedValue.faltando(norteAtivo: norteNaConversa).map(\.rawValue).joined(separator: ", "))
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
                             .foregroundStyle(Aurora.vermelho)
                     }
@@ -929,7 +929,7 @@ struct PaginaBrainstorm: View {
                     .fill(Color.white.opacity(story.approved.wrappedValue ? 0.055 : 0.03)))
                 .overlay(
                     RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(
-                        !story.wrappedValue.faltando.isEmpty ? Aurora.vermelho.opacity(0.55)
+                        !story.wrappedValue.faltando(norteAtivo: norteNaConversa).isEmpty ? Aurora.vermelho.opacity(0.55)
                             : (story.approved.wrappedValue ? Aurora.verde.opacity(0.45)
                                                            : Color.white.opacity(0.07)),
                         lineWidth: 1)
@@ -960,7 +960,7 @@ struct PaginaBrainstorm: View {
 
     private var haMarcadas: Bool { stories.contains(where: \.approved) }
     /// Card marcado sem objetivo, aceite ou fora de escopo trava o «Aprovar» (decisão do dono).
-    private var marcadasIncompletas: Int { stories.filter { $0.approved && !$0.faltando.isEmpty }.count }
+    private var marcadasIncompletas: Int { stories.filter { $0.approved && !$0.faltando(norteAtivo: norteNaConversa).isEmpty }.count }
 
     private var footerBar: some View {
         HStack(spacing: 8) {
@@ -1812,8 +1812,9 @@ struct UserStory: Identifiable, Hashable {
     var dependencias: [String] = []
 
     /// O que falta para aprovar. Vazio = completo.
-    var faltando: [CardBrainstorm.Falta] {
-        CardBrainstorm.faltando(objetivo: objetivo, aceite: acceptanceCriteria, foraDeEscopo: foraDeEscopo)
+    func faltando(norteAtivo: Bool) -> [CardBrainstorm.Falta] {
+        CardBrainstorm.faltando(objetivo: objetivo, aceite: acceptanceCriteria, foraDeEscopo: foraDeEscopo,
+                                norteServido: norteServido, norteAtivo: norteAtivo)
     }
 
     /// Texto que vai para o Linear: o único que o agente da lane lê.
@@ -1831,6 +1832,8 @@ struct EditStorySheet: View {
     var story: UserStory
     var lanes: [String]
     var criando: Bool
+    /// O projeto tem norte ativo: «Norte servido» passa a ser obrigatório.
+    var norteAtivo: Bool = false
     /// `nil` = cancelou; valor = salvou.
     var onSave: (UserStory?) -> Void
     var onRemove: () -> Void
@@ -1849,10 +1852,11 @@ struct EditStorySheet: View {
     @State private var arquivosText: String
     @State private var dependeText: String
 
-    init(story: UserStory, lanes: [String], criando: Bool, onSave: @escaping (UserStory?) -> Void, onRemove: @escaping () -> Void) {
+    init(story: UserStory, lanes: [String], criando: Bool, norteAtivo: Bool = false, onSave: @escaping (UserStory?) -> Void, onRemove: @escaping () -> Void) {
         self.story = story
         self.lanes = lanes
         self.criando = criando
+        self.norteAtivo = norteAtivo
         self.onSave = onSave
         self.onRemove = onRemove
         _title = State(initialValue: story.title)
@@ -1875,7 +1879,8 @@ struct EditStorySheet: View {
     }
 
     private var faltando: [CardBrainstorm.Falta] {
-        CardBrainstorm.faltando(objetivo: objetivo, aceite: Self.linhas(acText), foraDeEscopo: Self.linhas(foraText))
+        CardBrainstorm.faltando(objetivo: objetivo, aceite: Self.linhas(acText), foraDeEscopo: Self.linhas(foraText),
+                                norteServido: norte, norteAtivo: norteAtivo)
     }
 
     /// Rótulo do campo; obrigatório vazio fica em vermelho.
@@ -1909,7 +1914,7 @@ struct EditStorySheet: View {
                         editor($objetivo, altura: 40)
                     }
                     VStack(alignment: .leading) {
-                        rotulo("Norte servido (trecho do norte que o card move)")
+                        rotulo("Norte servido (trecho do norte que o card move)", obrigatorio: norteAtivo ? .norteServido : nil)
                         editor($norte, altura: 40)
                     }
                     VStack(alignment: .leading) {

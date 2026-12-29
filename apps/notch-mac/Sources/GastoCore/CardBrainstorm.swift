@@ -11,6 +11,8 @@ public enum CardBrainstorm {
         case objetivo = "Objetivo"
         case aceite = "Aceite"
         case foraDeEscopo = "Fora de escopo"
+        /// Só trava quando o projeto tem norte ativo (R11 do norte).
+        case norteServido = "Norte servido"
     }
 
     static func limpar(_ xs: [String]) -> [String] {
@@ -20,11 +22,14 @@ public enum CardBrainstorm {
     static func vazio(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// O que falta para o card poder ser aprovado. Vazio = completo.
-    public static func faltando(objetivo: String, aceite: [String], foraDeEscopo: [String]) -> [Falta] {
+    /// `norteAtivo`: o projeto tem norte em uso; aí o card precisa citar o trecho que serve.
+    public static func faltando(objetivo: String, aceite: [String], foraDeEscopo: [String],
+                                norteServido: String = "", norteAtivo: Bool = false) -> [Falta] {
         var f: [Falta] = []
         if vazio(objetivo) { f.append(.objetivo) }
         if limpar(aceite).isEmpty { f.append(.aceite) }
         if limpar(foraDeEscopo).isEmpty { f.append(.foraDeEscopo) }
+        if norteAtivo && vazio(norteServido) { f.append(.norteServido) }
         return f
     }
 

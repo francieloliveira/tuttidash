@@ -56,6 +56,15 @@ final class CardBrainstormTests: XCTestCase {
         XCTAssertEqual(CardBrainstorm.faltando(objetivo: "x", aceite: ["a"], foraDeEscopo: ["f"]), [])
     }
 
+    func testNorteAtivoExigeNorteServido() {
+        XCTAssertEqual(CardBrainstorm.faltando(objetivo: "x", aceite: ["a"], foraDeEscopo: ["f"],
+                                               norteServido: " ", norteAtivo: true), [.norteServido])
+        XCTAssertEqual(CardBrainstorm.faltando(objetivo: "x", aceite: ["a"], foraDeEscopo: ["f"],
+                                               norteServido: "§2 R1", norteAtivo: true), [])
+        XCTAssertEqual(CardBrainstorm.faltando(objetivo: "x", aceite: ["a"], foraDeEscopo: ["f"],
+                                               norteServido: "", norteAtivo: false), [])
+    }
+
     func testCorpoNoFormatoDoPRD() {
         let c = CardBrainstorm.corpo(objetivo: "Resultado.", norteServido: "§2 R1: não editar o norte.",
                                      historia: "Como dono, quero x, para y.", aceite: ["observável"],
