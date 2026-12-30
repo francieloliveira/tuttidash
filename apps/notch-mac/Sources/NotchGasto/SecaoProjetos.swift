@@ -412,7 +412,7 @@ struct SecaoProjetos: View {
             await estado.conferirNorte()
         }
         .sheet(item: $estado.wizardNorte) { p in
-            WizardNorteSheet(estado: EstadoWizardNorte(projeto: p, aoGravar: { [estado] in
+            WizardNorteSheet(estado: EstadoWizardNorte(projeto: p, projetos: estado.projetos, aoGravar: { [estado] in
                 estado.definirNorte(p.projetoID)
             }))
         }
