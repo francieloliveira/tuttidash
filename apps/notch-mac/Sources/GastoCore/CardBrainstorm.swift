@@ -13,6 +13,16 @@ public enum CardBrainstorm {
         case foraDeEscopo = "Fora de escopo"
         /// Só trava quando o projeto tem norte ativo (R11 do norte).
         case norteServido = "Norte servido"
+
+        /// Nome do campo no idioma da tela. O `rawValue` é o título da seção no card, sempre em português.
+        public var rotuloNaTela: String {
+            switch self {
+            case .objetivo: return String(localized: "Objetivo")
+            case .aceite: return String(localized: "Aceite")
+            case .foraDeEscopo: return String(localized: "Fora de escopo")
+            case .norteServido: return String(localized: "Norte servido")
+            }
+        }
     }
 
     static func limpar(_ xs: [String]) -> [String] {

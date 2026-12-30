@@ -524,8 +524,8 @@ struct PaginaBrainstorm: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(LenteBrainstorm.disponiveis(temNorte: norteNaConversa)) { lente in
-                        Button { enviar(texto: lente.rotulo, pedido: lente.pedido) } label: {
-                            Text(lente.rotulo)
+                        Button { enviar(texto: lente.rotuloNaTela, lente: lente) } label: {
+                            Text(lente.rotuloNaTela)
                                 .font(.system(size: 10.5, weight: .medium, design: .rounded))
                                 .foregroundStyle(Aurora.texto2)
                                 .padding(.horizontal, 10)
@@ -535,7 +535,7 @@ struct PaginaBrainstorm: View {
                         }
                         .buttonStyle(Pressionavel())
                         .disabled(perguntasEmVoo > 0)
-                        .help(lente.pedido)
+                        .help(lente.pedidoNaTela)
                     }
                 }
             }
@@ -676,13 +676,13 @@ struct PaginaBrainstorm: View {
         !contexto.norte.isEmpty && sessao.avisoNorte == nil
     }
 
-    /// `pedido`: o que o agente recebe quando o balão mostra só o rótulo de uma lente.
-    private func enviar(texto: String?, pedido: String? = nil) {
+    /// `lente`: o balão mostra o rótulo dela no idioma da tela; o agente recebe o pedido em português.
+    private func enviar(texto: String?, lente: LenteBrainstorm? = nil) {
         let ideia = ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines)
         let mostrado = (texto ?? chatInput).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !mostrado.isEmpty, perguntasEmVoo == 0 else { return }
-        let digitado = pedido?.trimmingCharacters(in: .whitespacesAndNewlines) ?? mostrado
-        messages.append(ChatMessage(isAgent: false, text: mostrado))
+        let digitado = lente?.pedido ?? mostrado
+        messages.append(ChatMessage(isAgent: false, text: mostrado, original: lente?.rotulo))
         chatInput = ""
         let historico = messages
         let historias = stories.map { "\($0.title) [\($0.esforco.rawValue)/\($0.lane)]" }
@@ -742,7 +742,7 @@ struct PaginaBrainstorm: View {
         faixa.compactMap { msg -> String? in
             if msg.isAgent, msg.itens.isEmpty, msg.text == Self.textoInicial { return nil }
             let quem = msg.isAgent ? "Agente" : "Pessoa"
-            return "\(quem): \(msg.text)"
+            return "\(quem): \(msg.paraAgente)"
         }.joined(separator: "\n")
     }
 
@@ -911,7 +911,7 @@ struct PaginaBrainstorm: View {
                         .lineLimit(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !story.wrappedValue.faltando(norteAtivo: norteNaConversa).isEmpty {
-                        Text("Falta: " + story.wrappedValue.faltando(norteAtivo: norteNaConversa).map(\.rawValue).joined(separator: ", "))
+                        Text("Falta: \(story.wrappedValue.faltando(norteAtivo: norteNaConversa).map(\.rotuloNaTela).joined(separator: ", "))")
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
                             .foregroundStyle(Aurora.vermelho)
                     }
@@ -1405,7 +1405,7 @@ enum AgenteBrainstorm {
     static func responder(mensagem: String, ideia: String, historias: [String],
                           historico: [ChatMessage], contexto: ContextoBrainstorm) async throws -> String {
         guard let repo = repoDo(contexto) else { throw Falha.semRepo }
-        let fala = historico.map { (agente: $0.isAgent, texto: $0.text) }
+        let fala = historico.map { (agente: $0.isAgent, texto: $0.paraAgente) }
         let curto = BrainstormCLI.prompt(mensagem: mensagem, ideia: ideia, historias: historias,
                                           historico: fala, retomando: true)
         let preferida = cliPreferido()
@@ -1776,8 +1776,13 @@ struct ChatMessage: Identifiable {
     let id = UUID()
     let isAgent: Bool
     let text: String
+    /// O texto em português quando o balão mostra a tradução dele.
+    var original: String?
     var itens: [String] = []
     var itensUsados: Set<String> = []
+
+    /// O que entra na conversa enviada ao agente.
+    var paraAgente: String { original ?? text }
 }
 
 /// Esforço do card — mesmos nomes do grupo Linear `esforco` / dispatcher.
@@ -1975,7 +1980,7 @@ struct EditStorySheet: View {
 
             Text(faltando.isEmpty
                  ? "As etiquetas esforço e lane são as mesmas do Linear (grupo esforco + grupo lane)."
-                 : "* obrigatório para aprovar: " + faltando.map(\.rawValue).joined(separator: ", ") + ".")
+                 : String(localized: "* obrigatório para aprovar: \(faltando.map(\.rotuloNaTela).joined(separator: ", "))."))
                 .fontePainel(10)
                 .foregroundStyle(PV.apagado)
 

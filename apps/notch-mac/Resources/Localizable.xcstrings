@@ -336,6 +336,22 @@
     "(sem nome)" : {
 
     },
+    "* obrigatório para aprovar: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "* required for approval: %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "* obrigatório para aprovar: %@."
+          }
+        }
+      }
+    },
     "+%lld" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4058,6 +4074,38 @@
         }
       }
     },
+    "Aceite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceptance criteria"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceite"
+          }
+        }
+      }
+    },
+    "Advogado do diabo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devil’s advocate"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advogado do diabo"
+          }
+        }
+      }
+    },
     "aguardando" : {
 
     },
@@ -4066,6 +4114,22 @@
     },
     "aguardando · %lldº" : {
 
+    },
+    "Argumente contra: por que esta ideia não deveria ser feita, ou não agora. Diga o que ela quebra, o que custa e o que tira da frente." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argue against it: why this idea should not be done, or not now. Say what it breaks, what it costs and what it displaces."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argumente contra: por que esta ideia não deveria ser feita, ou não agora. Diga o que ela quebra, o que custa e o que tira da frente."
+          }
+        }
+      }
     },
     "ativo" : {
       "localizations" : {
@@ -4088,6 +4152,38 @@
     },
     "comando; vazio = nenhuma" : {
 
+    },
+    "Como alguém que não escreveu o código confere que isto funcionou. Proponha critérios de aceite observáveis, que possam dar errado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How can someone who did not write the code check that this worked? Propose observable acceptance criteria that could fail."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como alguém que não escreveu o código confere que isto funcionou. Proponha critérios de aceite observáveis, que possam dar errado."
+          }
+        }
+      }
+    },
+    "Como provar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to prove it"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como provar"
+          }
+        }
+      }
     },
     "copia o comando" : {
       "localizations" : {
@@ -4210,6 +4306,22 @@
     "em andamento" : {
 
     },
+    "Em poucas frases: para quem é, que resultado entrega e o que não pode acontecer. Projeto novo quase não tem o que ler no repositório; é daqui que sai o primeiro objetivo. O que o agente deduzir da ideia chega como palpite, para você marcar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In a few sentences: who it is for, what outcome it delivers and what must not happen. A new project has almost nothing to read in the repository; the first goal comes from here. Whatever the agent infers from the idea arrives as a guess for you to check."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em poucas frases: para quem é, que resultado entrega e o que não pode acontecer. Projeto novo quase não tem o que ler no repositório; é daqui que sai o primeiro objetivo. O que o agente deduzir da ideia chega como palpite, para você marcar."
+          }
+        }
+      }
+    },
     "erro: %@" : {
       "localizations" : {
         "en" : {
@@ -4222,6 +4334,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "erro: %@"
+          }
+        }
+      }
+    },
+    "Falta: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missing: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta: %@"
+          }
+        }
+      }
+    },
+    "Fora de escopo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of scope"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fora de escopo"
+          }
+        }
+      }
+    },
+    "Ideia do projeto (opcional)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project idea (optional)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideia do projeto (opcional)"
           }
         }
       }
@@ -4247,6 +4407,22 @@
     },
     "lock único: uma prova por vez" : {
 
+    },
+    "Menor fatia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smallest slice"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menor fatia"
+          }
+        }
+      }
     },
     "na prova" : {
 
@@ -4282,11 +4458,75 @@
     "não é lane" : {
 
     },
+    "Norte servido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "North Star served"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Norte servido"
+          }
+        }
+      }
+    },
     "o gestor" : {
 
     },
+    "O que esta ideia não deve fazer agora. Liste o que fica fora de escopo e o motivo de cada corte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What this idea should not do now. List what stays out of scope and the reason for each cut."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que esta ideia não deve fazer agora. Liste o que fica fora de escopo e o motivo de cada corte."
+          }
+        }
+      }
+    },
+    "O que fica de fora" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What stays out"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que fica de fora"
+          }
+        }
+      }
+    },
     "o vigia" : {
 
+    },
+    "Objetivo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivo"
+          }
+        }
+      }
     },
     "padrão" : {
 
@@ -4325,6 +4565,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "página %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Qual é a menor fatia desta ideia que já entrega valor para quem usa e cabe num card. Diga o resultado observável dela." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is the smallest slice of this idea that already delivers value to its users and fits in one card? State its observable outcome."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qual é a menor fatia desta ideia que já entrega valor para quem usa e cabe num card. Diga o resultado observável dela."
           }
         }
       }
@@ -4466,6 +4722,38 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "tentativa %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Testar contra o norte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test against the North Star"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testar contra o norte"
+          }
+        }
+      }
+    },
+    "Teste a ideia contra o norte do projeto. Diga qual restrição, desempate ou «nunca se faz» ela arrisca ferir e o que muda nela para caber. Diga também que trecho do objetivo ela move." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test the idea against the project’s North Star. Say which restriction, tie-breaker or “never do” it risks breaking and what has to change for it to fit. Also say which part of the goal it moves forward."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teste a ideia contra o norte do projeto. Diga qual restrição, desempate ou «nunca se faz» ela arrisca ferir e o que muda nela para caber. Diga também que trecho do objetivo ela move."
           }
         }
       }
