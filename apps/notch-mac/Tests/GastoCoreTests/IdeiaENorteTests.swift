@@ -71,6 +71,35 @@ final class IdeiaENorteTests: XCTestCase {
         XCTAssertEqual(sem.count, com.count - 1)
     }
 
+    func testOIdDaLenteNaoDependeDoIdiomaDaTela() {
+        XCTAssertEqual(LenteBrainstorm.todas.map(\.id),
+                       ["norteServido", "objetivo", "aceite", "foraDeEscopo", "risco"])
+    }
+
+    /// O app traduz pela chave, que é o próprio texto em português. Texto mudado no código sem
+    /// mudar o catálogo voltaria a aparecer em português na tela em inglês, sem erro nenhum.
+    func testOsTextosDaIdeiaEDoNorteEstaoNoCatalogoNosDoisIdiomas() throws {
+        let raiz = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let dados = try Data(contentsOf: raiz.appendingPathComponent("Resources/Localizable.xcstrings"))
+        let catalogo = try XCTUnwrap(JSONSerialization.jsonObject(with: dados) as? [String: Any])
+        let textos = try XCTUnwrap(catalogo["strings"] as? [String: Any])
+        func valor(_ chave: String, _ idioma: String) -> String? {
+            let locais = (textos[chave] as? [String: Any])?["localizations"] as? [String: Any]
+            let unidade = (locais?[idioma] as? [String: Any])?["stringUnit"] as? [String: Any]
+            return unidade?["value"] as? String
+        }
+        let chaves = LenteBrainstorm.todas.flatMap { [$0.rotulo, $0.pedido] }
+            + CardBrainstorm.Falta.allCases.map(\.rawValue)
+            + ["Falta: %@", "* obrigatório para aprovar: %@.", "Ideia do projeto (opcional)"]
+        for chave in chaves {
+            XCTAssertEqual(valor(chave, "pt-BR"), chave)
+            let ingles = valor(chave, "en") ?? ""
+            XCTAssertFalse(ingles.isEmpty, "sem inglês: \(chave)")
+            XCTAssertNotEqual(ingles, chave)
+        }
+    }
+
     // MARK: - Norte a partir da ideia
 
     func testORascunhoDoNorteLevaAIdeiaDoDono() {
