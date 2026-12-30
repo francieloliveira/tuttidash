@@ -138,6 +138,7 @@ class NorteDoComecoAoFim(unittest.TestCase):
 
     def test_quem_julga_recebe_o_norte(self):
         self.assertIn("{norte}", REVISOR)
+        self.assertIn("{norte}", ler("bots", "prompts", "triagem-parada.md"))
         cli = (CORE / "BrainstormCLI.swift").read_text(encoding="utf-8")
         for funcao in ("func prompt(", "func promptHistorias("):
             with self.subTest(funcao=funcao):

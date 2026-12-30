@@ -684,14 +684,15 @@ def norte_para_revisor(rdir) -> str:
     """§1 a §4 do norte do projeto, lidos da `origin/main` (o glossário fica de fora).
 
     É a mesma fatia que o Brainstorm usa para gerar os cards: o revisor julga o PR contra o
-    texto que o card citou em «Norte servido». Sem norte, o prompt diz isso e a revisão segue."""
+    texto que o card citou em «Norte servido». A triagem de parada recebe o mesmo texto (R11).
+    Sem norte, o prompt diz isso e a revisão ou a triagem segue."""
     caminho = str(getattr(projeto(), "norte", "") or "")
     if not caminho:
         return "(o projeto não tem norte no cadastro)"
     try:
         texto = sh(["git", "show", f"origin/main:{caminho}"], cwd=rdir, timeout=30)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
-        log(f"norte para o revisor: {exc}")
+        log(f"norte no prompt: {exc}")
         return "(o norte não está na origin/main deste repositório)"
     corte = texto.find("## §5")
     if corte >= 0:
@@ -2194,7 +2195,8 @@ def analisar_parada(ci: dict, label: str, st: dict, cid: str, count: int, reason
         return prompt("triagem-parada").format(
             label=label, card=ci["identifier"], title=ci["title"], state=ci["state"]["name"], count=count,
             reason=reason, desc=(ci.get("description") or "")[:4000], comments=fmt_comments(ci, 4, 1200),
-            log_name=log_name, log_tail=log_tail, known_errors=known_errors())
+            log_name=log_name, log_tail=log_tail, known_errors=known_errors(),
+            norte=norte_para_revisor(REPOS["app"]["dir"]))
 
     def opencode() -> tuple[str, str]:
         modelo = modelo_opencode_por_peso(ci)
