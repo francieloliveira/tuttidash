@@ -46,3 +46,14 @@ public struct ContextoBrainstorm: Equatable, Sendable {
     /// O projeto tem de 2 repositórios utilizáveis para cima: só aí há o que escolher.
     public var temEscolhaDeRepositorio: Bool { repositoriosDoProjeto.count > 1 }
 }
+
+extension ContextoBrainstorm {
+    /// O esboço do Brainstorm que vale para `projeto`; vazio quando o contexto da tela é outro.
+    /// Quem é o dono da ideia sai de `ProjetosConfig.contexto`, a mesma regra da página:
+    /// sem escolha, ou com um id que saiu do cadastro, ela é do principal.
+    public static func ideia(_ ideia: String, para projeto: ProjetoCadastro,
+                             em projetos: [ProjetoCadastro], escolhido: String) -> String {
+        guard ProjetosConfig.contexto(projetos, escolhido: escolhido)?.projetoID == projeto.projetoID else { return "" }
+        return ideia.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
