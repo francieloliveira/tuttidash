@@ -5,7 +5,7 @@
 
 ## §1 Objetivo
 
-O TuttiDash é um harness de agentes de código para um desenvolvedor, no Mac dele. Ele leva cada projeto da ideia ao merge com todos os agentes presos ao mesmo norte: o wizard transforma a ideia no norte do projeto, o Brainstorm critica cada ideia contra esse norte e a quebra em cards que citam o trecho que servem, a lane executa um card por vez num worktree, o revisor julga o PR contra o card e o norte, e o vigia só faz merge com prova remota verde. O dispatcher decide projeto, repositório e card; a lane é agnóstica de projeto. O notch mostra lanes, execuções, testes, entregas, custo e cota.
+O TuttiDash é um harness de agentes de código para um desenvolvedor, no Mac dele. Ele leva cada projeto da ideia ao merge com todos os agentes presos ao mesmo norte: o wizard transforma a ideia no norte do projeto, o Brainstorm critica cada ideia contra esse norte e a quebra em cards que citam o trecho que servem, a lane executa um card por vez num worktree, o revisor julga o PR contra o card e o norte, e o vigia só faz merge com prova remota e revisão aprovadas. O dispatcher decide projeto, repositório e card; a lane é agnóstica de projeto. O notch mostra lanes, execuções, testes, entregas, custo e cota.
 
 ## §2 Restrições inegociáveis
 
