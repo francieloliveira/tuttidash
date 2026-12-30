@@ -18,6 +18,10 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+# Antes do dispatcher: importar `tests` troca o HOME, e é do HOME que saem os caminhos de estado.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import tests  # noqa: E402,F401
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import dispatcher as d
