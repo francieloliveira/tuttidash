@@ -592,7 +592,11 @@ final class IdeiasSalvasTests: XCTestCase {
     func testRespostaParaIdeiaApagadaNaoRecria() throws {
         let b = try Bancada()
         let ideias = b.abrir()
-        let sumiu = Self.uuid(9)
+        let sumiu = try escrita(ideias, "vai sumir")
+        ideias.mudar(sumiu) { _ = $0.perguntar("cabe?", original: nil) }
+        ideias.salvarTudo()
+        try ideias.apagar(sumiu)
+        b.agendados = []
         XCTAssertNil(ideias.mudar(sumiu) { $0.responder(Self.uuid(101), texto: "tarde", itens: []) })
         XCTAssertNil(ideias.mudar(sumiu) { $0.receberCards(1, [Self.card(301)], resumo: "") })
         ideias.salvarTudo()
@@ -830,5 +834,82 @@ final class IdeiasSalvasTests: XCTestCase {
         parado.ativo = false
         XCTAssertEqual(novo(.semProjeto, [parado]), .semProjeto)
         XCTAssertEqual(novo(.projeto("p-antigo"), []), .semProjeto)
+    }
+
+    // MARK: - Apagar
+
+    func testApagarSoTocaAEscolhida() throws {
+        let b = try Bancada()
+        for n in 1...3 { try b.plantar(Self.completa(n)) }
+        try b.plantar(Data("{quebrado".utf8), Self.uuid(7))
+        let ideias = b.abrir()
+        let antes = b.foto()
+        try ideias.apagar(Self.uuid(2))
+        XCTAssertEqual(b.lixo.map(\.lastPathComponent), [Self.uuid(2).uuidString])
+        let some = Self.uuid(2).uuidString
+        XCTAssertEqual(b.foto(), antes.filter { !$0.key.contains(some) })
+        XCTAssertEqual(Set(ideias.lista(projeto: "p-horta")), [Self.uuid(1), Self.uuid(3)])
+        XCTAssertNil(ideias.ideia(Self.uuid(2)))
+
+        // Em branco não tem arquivo: some da memória, sem Lixeira.
+        let vazia = try XCTUnwrap(ideias.nova(contexto: .semProjeto, repositorio: ""))
+        try ideias.apagar(vazia)
+        XCTAssertNil(ideias.ideia(vazia))
+        XCTAssertEqual(b.lixo.count, 1)
+    }
+
+    func testLixeiraFalhaMantemAIdeia() throws {
+        let b = try Bancada()
+        try b.plantar(Self.completa(1))
+        let ideias = b.abrir()
+        let antes = b.foto()
+        b.falhaDaLixeira = SemEspaco()
+        XCTAssertThrowsError(try ideias.apagar(Self.uuid(1)))
+        XCTAssertEqual(b.foto(), antes)
+        XCTAssertEqual(ideias.lista(projeto: "p-horta"), [Self.uuid(1)])
+        XCTAssertNotNil(ideias.mudar(Self.uuid(1)) { $0.ideia = "segue viva" })
+    }
+
+    func testApagarAvisaPendencia() throws {
+        let b = try Bancada()
+        try b.plantar(Self.completa(1))
+        let ideias = b.abrir()
+        let p = ideias.pendencias(Self.uuid(1))
+        XCTAssertEqual(p.incertos, ["Avisar a hora da rega"])
+        XCTAssertEqual(p.enviados.map(\.identifier), ["TST-12"])
+        XCTAssertEqual(p.enviados.map(\.url), ["https://linear.example/TST-12"])
+        let limpa = try escrita(ideias, "sem envio")
+        XCTAssertTrue(ideias.pendencias(limpa).incertos.isEmpty)
+        XCTAssertTrue(ideias.pendencias(limpa).enviados.isEmpty)
+    }
+
+    func testNaoApagaDuranteOEnvio() throws {
+        let b = try Bancada()
+        try b.plantar(Self.completa(1))
+        let ideias = b.abrir()
+        XCTAssertTrue(ideias.iniciarEnvio(Self.uuid(1)))
+        XCTAssertThrowsError(try ideias.apagar(Self.uuid(1))) {
+            XCTAssertEqual($0.localizedDescription, "Os cards estão sendo enviados ao Linear.")
+        }
+        XCTAssertEqual(ideias.travaApagar(Self.uuid(1)), "Os cards estão sendo enviados ao Linear.")
+        XCTAssertEqual(b.lixo, [])
+        ideias.terminarEnvio(Self.uuid(1))
+        XCTAssertNil(ideias.travaApagar(Self.uuid(1)))
+        try ideias.apagar(Self.uuid(1))
+        XCTAssertEqual(b.lixo.count, 1)
+    }
+
+    func testGravacaoAgendadaNaoRessuscita() throws {
+        let b = try Bancada()
+        try b.plantar(Self.completa(1))
+        let ideias = b.abrir()
+        ideias.mudar(Self.uuid(1)) { $0.ideia = "última mudança" }
+        try ideias.apagar(Self.uuid(1))
+        b.dispararAgendados()
+        ideias.salvarTudo()
+        XCTAssertEqual(b.foto(), [:])
+        // O que foi para a Lixeira tem a última mudança.
+        let lixo = b.temp.url.appendingPathComponent("lixeira/\(Self.uuid(1).uuidString)/ideia.json")
+        XCTAssertEqual(try ArquivoIdeia.ler(Data(contentsOf: lixo), pasta: Self.uuid(1)).ideia, "última mudança")
     }
 }

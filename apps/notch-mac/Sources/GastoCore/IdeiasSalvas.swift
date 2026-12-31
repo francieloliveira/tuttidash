@@ -219,6 +219,36 @@ public final class IdeiasSalvas {
         mudar(id) { $0.quadro.terminarEnvio() }
     }
 
+    // MARK: Apagar
+
+    /// O que se perde de vista ao apagar: cards que podem estar no Linear e os que já estão.
+    public func pendencias(_ id: UUID) -> (incertos: [String], enviados: [(identifier: String?, url: String?)]) {
+        let enviados = ideias[id]?.enviados ?? []
+        return (enviados.filter { $0.fase == .incerto }.map(\.titulo),
+                enviados.filter { $0.fase == .enviado }.map { ($0.identifier, $0.url) })
+    }
+
+    /// Por que não dá para apagar agora. `nil` = dá.
+    public func travaApagar(_ id: UUID) -> String? {
+        bloqueio ?? (enviando == id ? TravaBrainstorm.enviandoCards : nil)
+    }
+
+    /// Move só a pasta desta ideia para a Lixeira. Se falhar, a ideia continua.
+    public func apagar(_ id: UUID) throws {
+        if let motivo = travaApagar(id) { throw ErroDeDisco(motivo) }
+        guard ideias[id] != nil else { return }
+        // A Lixeira guarda a última versão; se não der para gravar, guarda a anterior.
+        try? salvarAgora(id)
+        if gravadas.contains(id), FileManager.default.fileExists(atPath: pastaDa(id).path) {
+            try lixeira(pastaDa(id))
+        }
+        aoMudar()
+        ideias[id] = nil
+        gravadas.remove(id)
+        sujas.remove(id)
+        falhas[id] = nil
+    }
+
     // MARK: Gravar
 
     /// Um agendamento por vez: mudança contínua não adia a gravação.

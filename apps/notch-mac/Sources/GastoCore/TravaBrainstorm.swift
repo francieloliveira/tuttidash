@@ -90,6 +90,7 @@ public enum TravaBrainstorm {
         return nil
     }
 
+    static var enviandoCards: String { String(localized: "Os cards estão sendo enviados ao Linear.") }
     static var outraIdeiaEnviando: String {
         String(localized: "Outra ideia está enviando cards ao Linear. Espere terminar.")
     }
@@ -101,7 +102,7 @@ public enum TravaBrainstorm {
         switch fase {
         case .livre: return nil
         case .gerando: return String(localized: "As histórias estão sendo geradas.")
-        case .enviando: return String(localized: "Os cards estão sendo enviados ao Linear.")
+        case .enviando: return enviandoCards
         }
     }
 
