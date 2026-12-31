@@ -266,6 +266,8 @@ AGORA = dt.datetime(2026, 12, 31, 11, 24, tzinfo=dt.timezone.utc)
 CLAUDE = "https://downloads.claude.ai/claude-code-releases/stable"
 OPENCODE = "https://formulae.brew.sh/api/formula/opencode.json"
 CODEX = "https://registry.npmjs.org/@openai/codex/latest"
+GROK = "https://x.ai/cli/stable"
+DSH = "https://download.deepseek.com/dsh-desk/feeds/mac-arm64/stable-mac.yml"
 HTML = b"<!doctype html><title>404</title>"
 
 
@@ -325,8 +327,18 @@ class ComPasta(unittest.TestCase):
         """O `baixar` de verdade, com a abertura da conexão falsa."""
         return lambda url: V.baixar(url, abrir=abrir, relogio=relogio)
 
-    def verificar(self, instaladas, baixar, agora=AGORA, maquina="arm64"):
-        return V.verificar(self.pasta, instaladas, baixar, agora, maquina)
+    def verificar(self, instaladas, baixar, agora=AGORA, maquina="arm64", **opcoes):
+        return V.verificar(self.pasta, instaladas, baixar, agora, maquina, **opcoes)
+
+    def prender_trava(self):
+        """Outro processo com a trava. `communicate()` nele solta."""
+        codigo = ("import fcntl, sys\nf = open(sys.argv[1], 'w')\nfcntl.flock(f, fcntl.LOCK_EX)\n"
+                  "print('presa', flush=True)\nsys.stdin.read()\n")
+        outro = subprocess.Popen([sys.executable, "-c", codigo, str(self.pasta / "versoes-clis.lock")],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.addCleanup(lambda: outro.poll() is None and outro.communicate())
+        self.assertEqual(outro.stdout.readline(), b"presa\n")
+        return outro
 
 
 OPENCODE_2029 = {"opencode": V.Instalada("homebrew", "2.0.29")}
@@ -408,7 +420,7 @@ class VerificarTest(ComPasta):
 
     def test_sem_rede_mantem_dado_e_data(self):
         self.gravar(opencode=self.entrada())
-        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("sem rede")})), 0)
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("sem rede")})), 3)
         self.assertEqual(self.pedidos, [OPENCODE])
         self.assertEqual(self.clis()["opencode"], self.entrada(tentado_em=antes()))
 
@@ -429,7 +441,7 @@ class VerificarTest(ComPasta):
         casos = [erro(c) for c in (404, 500, 503)] + [lambda url, limite: Resposta(HTML, status=204)]
         for abrir in casos:
             self.gravar(opencode=self.entrada())
-            self.assertEqual(self.verificar(OPENCODE_2029, self.http(abrir)), 0)
+            self.assertEqual(self.verificar(OPENCODE_2029, self.http(abrir)), 3)
             self.assertEqual(self.clis()["opencode"], self.entrada(tentado_em=antes()))
 
     def test_tentativa_gravada_antes_da_rede(self):
@@ -458,11 +470,11 @@ class VerificarTest(ComPasta):
     def test_um_cli_com_erro_nao_afeta_os_outros(self):
         instaladas = {"claude": V.Instalada("claude", "2.1.358"), **OPENCODE_2029,
                       "codex": V.Instalada("npm", "0.180.0")}
-        for erro in (V.FalhaTransporte("x"), V.RespostaInvalida("x"), RuntimeError("x")):
+        for erro, saida in ((V.FalhaTransporte("x"), 3), (V.RespostaInvalida("x"), 0), (RuntimeError("x"), 3)):
             with self.subTest(erro=type(erro).__name__):
                 self.gravar()
                 self.assertEqual(self.verificar(instaladas, self.rede(
-                    {CLAUDE: b"2.1.352\n", OPENCODE: erro, CODEX: b'{"version": "0.181.0"}'})), 0)
+                    {CLAUDE: b"2.1.352\n", OPENCODE: erro, CODEX: b'{"version": "0.181.0"}'})), saida)
                 self.assertEqual({n: c["situacao"] for n, c in self.clis().items()},
                                  {"claude": "em_dia", "opencode": "sem_dado", "codex": "ha_versao_nova"})
 
@@ -501,7 +513,7 @@ class VerificarTest(ComPasta):
         alvo = self.pasta / "alvo.txt"
         alvo.write_text("intacto", encoding="utf-8")
         self.arquivo.symlink_to(alvo)
-        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("x")})), 0)
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("x")})), 3)
         self.assertFalse(self.arquivo.is_symlink())
         self.assertEqual(self.arquivo.stat().st_mode & 0o777, 0o600)
         self.assertEqual(alvo.read_text(encoding="utf-8"), "intacto")
@@ -509,20 +521,58 @@ class VerificarTest(ComPasta):
                          ["alvo.txt", "versoes-clis.json", "versoes-clis.lock"], "sem temporário esquecido")
 
     def test_segundo_verificador_sai(self):
-        trava = self.pasta / "versoes-clis.lock"
-        codigo = ("import fcntl, sys\nf = open(sys.argv[1], 'w')\nfcntl.flock(f, fcntl.LOCK_EX)\n"
-                  "print('presa', flush=True)\nsys.stdin.read()\n")
-        outro = subprocess.Popen([sys.executable, "-c", codigo, str(trava)], stdin=subprocess.PIPE,
-                                 stdout=subprocess.PIPE)
-        try:
-            self.assertEqual(outro.stdout.readline(), b"presa\n")
-            self.assertEqual(self.verificar(OPENCODE_2029, self.rede({})), 0)
-            self.assertEqual(self.pedidos, [])
-            self.assertFalse(self.arquivo.exists())
-        finally:
-            outro.communicate()
-        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("x")})), 0)
+        outro = self.prender_trava()
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({})), 0)
+        self.assertEqual(self.pedidos, [])
+        self.assertFalse(self.arquivo.exists())
+        outro.communicate()
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("x")})), 3)
         self.assertTrue(self.arquivo.exists(), "trava solta: o próximo trabalha")
+
+    def test_agora_ignora_os_prazos(self):
+        novo = b'{"versions": {"stable": "2.6.0"}}'
+        for caso, tempos in (("dado", dict(disponivel_em=antes(minutes=1), tentado_em=antes(minutes=1))),
+                             ("falha", dict(tentado_em=antes(minutes=1)))):
+            with self.subTest(caso=caso):
+                self.pedidos.clear()
+                self.gravar(opencode=self.entrada(**tempos))
+                self.assertEqual(self.verificar(OPENCODE_2029, self.rede({})), 0)
+                self.assertEqual(self.pedidos, [])
+                self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: novo}), forcar=True), 0)
+                self.assertEqual(self.pedidos, [OPENCODE])
+                self.assertEqual(self.clis()["opencode"]["disponivel"], "2.6.0")
+
+    def test_agora_nao_consulta_quem_nao_tem_fonte(self):
+        self.assertEqual(self.verificar({"codex": V.Instalada("outra", None, "origem")}, self.rede({}), forcar=True), 0)
+        self.assertEqual(self.clis()["codex"]["situacao"], "so_aviso")
+
+    def test_agora_espera_a_trava(self):
+        outro = self.prender_trava()
+        saidas = []
+        fio = threading.Thread(target=lambda: saidas.append(self.verificar(
+            OPENCODE_2029, self.rede({OPENCODE: b'{"versions": {"stable": "2.5.1"}}'}), forcar=True)))
+        fio.start()
+        fio.join(0.3)
+        self.assertTrue(fio.is_alive(), "não esperou")
+        self.assertEqual(self.pedidos, [])
+        self.assertFalse(self.arquivo.exists())
+        outro.communicate()
+        fio.join(10)
+        self.assertEqual(saidas, [0])
+        self.assertEqual(self.clis()["opencode"]["disponivel"], "2.5.1")
+
+    def test_saida_3_quando_uma_fonte_nao_responde(self):
+        instaladas = {"claude": V.Instalada("claude", "2.1.358"), "grok": V.Instalada("grok", "1.0.122"),
+                      **OPENCODE_2029, "codex": V.Instalada("npm", "0.180.0"), "dsh": V.Instalada("app", "0.4.0")}
+        fontes = {CLAUDE: b"2.1.352", GROK: b"1.0.122", OPENCODE: V.FalhaTransporte("x"),
+                  CODEX: b'{"version": "0.180.0"}', DSH: b"version: 0.4.0\n"}
+        self.gravar(opencode=self.entrada())
+        self.assertEqual(self.verificar(instaladas, self.rede(fontes), forcar=True), 3)
+        self.assertEqual(self.clis()["opencode"], self.entrada(tentado_em=antes()))
+        self.assertEqual({n for n, c in self.clis().items() if c["disponivel_em"] == antes()},
+                         {"claude", "grok", "codex", "dsh"})
+        self.assertEqual(self.verificar(instaladas, self.rede({**fontes, OPENCODE: HTML}), forcar=True), 0)
+        self.assertEqual(self.clis()["opencode"]["situacao"], "sem_dado")
 
 
 class BaixarTest(ComPasta):
@@ -569,7 +619,7 @@ class BaixarTest(ComPasta):
                 r.msg = "Found"
                 return r
         abrir = V.abridor(Servidor())
-        self.assertEqual(self.verificar({"claude": V.Instalada("claude", "2.1.358")}, self.http(abrir)), 0)
+        self.assertEqual(self.verificar({"claude": V.Instalada("claude", "2.1.358")}, self.http(abrir)), 3)
         self.assertEqual([u for u, _ in pedidos], [CLAUDE], "o destino não é consultado")
         self.assertEqual(self.clis()["claude"]["disponivel"], "2.1.352")
         self.assertEqual(self.clis()["claude"]["disponivel_em"], antes(hours=7))
@@ -586,15 +636,90 @@ class MainTest(ComPasta):
                 mock.patch.object(V, "ESTADO", self.pasta), \
                 mock.patch.object(V, "instaladas_agora", lambda: OPENCODE_2029), \
                 mock.patch.object(V, "baixar", baixar):
-            self.assertEqual(V.main(["--verificar"]), 0)
+            self.assertEqual(V.main(["--verificar"]), 3)
         self.assertEqual(passos, [90, OPENCODE])
         self.assertTrue(self.arquivo.exists())
 
     def test_main_sem_o_comando_nao_faz_nada(self):
         with mock.patch.object(V, "verificar") as verificar, contextlib.redirect_stderr(io.StringIO()):
-            for argv in ([], ["--ajuda"], ["--verificar", "x"]):
+            for argv in ([], ["--ajuda"], ["--verificar", "x"], ["--agora"], ["--verificar", "--agora", "x"]):
                 self.assertEqual(V.main(argv), 2)
         verificar.assert_not_called()
+
+
+    def test_main_agora_consulta_dentro_do_mesmo_limite(self):
+        passos = []
+        self.gravar(opencode=self.entrada(disponivel_em=antes(), tentado_em=antes()))
+
+        def baixar(url):
+            passos.append(url)
+            return b'{"versions": {"stable": "2.6.0"}}'
+        with mock.patch.object(V.signal, "alarm", lambda s: passos.append(s)), \
+                mock.patch.object(V, "ESTADO", self.pasta), \
+                mock.patch.object(V, "instaladas_agora", lambda: OPENCODE_2029), \
+                mock.patch.object(V, "baixar", baixar):
+            self.assertEqual(V.main(["--verificar", "--agora"]), 0)
+        self.assertEqual(passos, [90, OPENCODE])
+
+
+class ProcessoSoltoTest(unittest.TestCase):
+    """O módulo como o app e o dispatcher o rodam: `python3 -I -B`, fora do pacote `gasto_lanes`.
+
+    HOME é temporário e o catálogo destes testes não devolve CLI nenhum: não há o que consultar na rede.
+    """
+
+    def setUp(self):
+        self.tmp = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.casa = self.tmp / "casa"
+        self.casa.mkdir()
+
+    def copiar(self, pasta):
+        """O módulo e o catálogo de verdade, com um gancho que conta quem foi carregado."""
+        pasta.mkdir(parents=True)
+        for nome in ("atualizacao_cli.py", "catalogo.py"):
+            shutil.copy(Path(V.__file__).parent / nome, pasta / nome)
+        with (pasta / "catalogo.py").open("a", encoding="utf-8") as fh:
+            fh.write(f"\nopen({str(self.tmp / 'vizinho')!r}, 'w').write(__file__)\n"
+                     "def catalogo():\n    return {}\n")
+        return pasta / "atualizacao_cli.py"
+
+    def rodar(self, script, *opcoes):
+        return subprocess.run(["/usr/bin/python3", "-I", "-B", str(script), "--verificar", *opcoes],
+                              cwd=self.tmp, env={"HOME": str(self.casa), "PYTHONPATH": str(self.tmp)},
+                              capture_output=True, text=True, timeout=30)
+
+    def test_catalogo_ao_lado_vence(self):
+        script = self.copiar(self.tmp / "controle/gasto_lanes")
+        veneno = f"open({str(self.tmp / 'veneno')!r}, 'w').write(__file__)\ndef catalogo():\n    return {{}}\n"
+        for onde in (self.tmp / "gasto_lanes", script.parent / "gasto_lanes"):
+            onde.mkdir()
+            (onde / "__init__.py").write_text("", encoding="utf-8")
+            (onde / "catalogo.py").write_text(veneno, encoding="utf-8")
+        for opcoes in ((), ("--agora",)):
+            r = self.rodar(script, *opcoes)
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertEqual((self.tmp / "vizinho").read_text(encoding="utf-8"), str(script.parent / "catalogo.py"))
+        self.assertFalse((self.tmp / "veneno").exists())
+        self.assertEqual(V.ler_estado(self.casa / ".transcentia/lanes")["clis"], {})
+        self.assertTrue((self.casa / ".transcentia/lanes/versoes-clis.json").is_file())
+
+    def test_modulo_em_transcentia_e_recusado(self):
+        plantado = self.copiar(self.casa / ".transcentia/gasto_lanes")
+        com_atalho = self.copiar(self.tmp / "controle/gasto_lanes")
+        (com_atalho.parent / "catalogo.py").unlink()
+        sem_catalogo = self.tmp / "vazio/atualizacao_cli.py"
+        sem_catalogo.parent.mkdir()
+        shutil.copy(com_atalho, sem_catalogo)
+        (com_atalho.parent / "catalogo.py").symlink_to(plantado.parent / "catalogo.py")
+        for script in (plantado, com_atalho, sem_catalogo):
+            with self.subTest(script=str(script.relative_to(self.tmp))):
+                r = self.rodar(script, "--agora")
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("recusado", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertFalse((self.tmp / "vizinho").exists())
+                self.assertFalse((self.casa / ".transcentia/lanes").exists())
 
 
 class InstaladasTest(Arvore):
