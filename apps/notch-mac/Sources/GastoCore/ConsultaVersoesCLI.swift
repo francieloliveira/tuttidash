@@ -6,7 +6,19 @@ import Foundation
 /// grava é o verificador do pacote (`gasto_lanes/atualizacao_cli.py`); aqui só se lança e traduz a saída.
 public actor ConsultaVersoesCLI {
     public enum Gesto: Sendable { case abrir, voltarAoApp, clique }
-    public enum Resultado: Equatable, Sendable { case feita, semResposta, moduloIndisponivel, falhou }
+    public enum Resultado: Equatable, Sendable {
+        case feita, semResposta, moduloIndisponivel, falhou
+
+        /// O que dizer embaixo da lista. nil = deu certo: as linhas já mostram o resultado.
+        public var aviso: String? {
+            switch self {
+            case .feita: return nil
+            case .semResposta: return String(localized: "Não consegui consultar todas as versões agora. Nas que falharam, vale o último dado, com a data.")
+            case .moduloIndisponivel: return String(localized: "O verificador de versões não está no app ou foi recusado. Reinstale o TuttiDash.")
+            case .falhou: return String(localized: "A consulta de versões falhou. Vale o último dado gravado.")
+            }
+        }
+    }
 
     public static let relativo = "gasto_lanes/atualizacao_cli.py"
 

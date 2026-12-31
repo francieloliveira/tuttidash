@@ -537,6 +537,22 @@
     "A ANTHROPIC_API_KEY foi recusada. Confira a chave e reabra os Ajustes." : {
 
     },
+    "A consulta de versões falhou. Vale o último dado gravado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The version check failed. The last saved data still applies."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A consulta de versões falhou. Vale o último dado gravado."
+          }
+        }
+      }
+    },
     "a ideia" : {
       "localizations" : {
         "en" : {
@@ -934,6 +950,22 @@
     },
     "As mudanças são gravadas na hora. Nos campos de texto, aperte Enter para gravar." : {
 
+    },
+    "As versões são conferidas a cada 6 horas com a operação ligada, ou quando você clica em Conferir de novo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions are checked every 6 hours while operations are on, or when you click Conferir de novo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As versões são conferidas a cada 6 horas com a operação ligada, ou quando você clica em Conferir de novo."
+          }
+        }
+      }
     },
     "Atrasado: atualize pelo app" : {
       "localizations" : {
@@ -1485,6 +1517,22 @@
     },
     "Conferência antes do push" : {
 
+    },
+    "Consultando versões…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking versions…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consultando versões…"
+          }
+        }
+      }
     },
     "Consultar limites das contas" : {
       "localizations" : {
@@ -3176,6 +3224,22 @@
     "Não consegui abrir o Terminal. O comando é: %@" : {
 
     },
+    "Não consegui consultar todas as versões agora. Nas que falharam, vale o último dado, com a data." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I couldn't check every version right now. For the ones that failed, the last data still applies, with its date."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não consegui consultar todas as versões agora. Nas que falharam, vale o último dado, com a data."
+          }
+        }
+      }
+    },
     "Não deu certo" : {
 
     },
@@ -3642,6 +3706,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "O uso do Grok Bot está em %1$@%%, abaixo do limite de %2$@%%. O gestor cuida."
+          }
+        }
+      }
+    },
+    "O verificador de versões não está no app ou foi recusado. Reinstale o TuttiDash." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The version checker is missing from the app or was refused. Reinstall TuttiDash."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O verificador de versões não está no app ou foi recusado. Reinstale o TuttiDash."
           }
         }
       }
