@@ -1411,8 +1411,8 @@ enum AgenteBrainstorm {
     private static var memoriaConversa: Memoria?
     private static var memoriaReescrita: Memoria?
     private static var memoriaHistorias: Memoria?
-    /// Claude sem login, ou o binário recusou o comando. Não entra nas próximas perguntas.
-    private static var claudeFora = false
+    /// Se o Claude entra nas próximas perguntas. Só se lê e muda com a `trava`.
+    private static var presencaClaude = PresencaClaude()
 
     /// Pasta do contexto: o repositório escolhido, senão o principal do projeto.
     /// `nil` = contexto sem pasta, ou pasta que não existe neste Mac.
@@ -1533,7 +1533,7 @@ enum AgenteBrainstorm {
         for cli in ordem {
             guard let bin = binario(cli) else { continue }
             if cli == "claude", foto.cli != "claude", claudeDeslogado(bin) {
-                marcarClaudeFora()
+                marcarClaudeFora { $0.faltouLogin() }
                 pediuLogin = true
                 ultima = Falha.semLogin
                 continue
@@ -1551,7 +1551,7 @@ enum AgenteBrainstorm {
                         ultima = error
                         if ehSemLogin(error) {
                             pediuLogin = true
-                            if cli == "claude" { marcarClaudeFora() }
+                            if cli == "claude" { marcarClaudeFora { $0.faltouLogin() } }
                             continue
                         }
                         encerrar = true
@@ -1560,9 +1560,9 @@ enum AgenteBrainstorm {
                     ultima = error
                     if ehSemLogin(error) {
                         pediuLogin = true
-                        if cli == "claude" { marcarClaudeFora() }
+                        if cli == "claude" { marcarClaudeFora { $0.faltouLogin() } }
                     } else if cli == "claude", BrainstormCLI.flagDesconhecida(texto(de: error)) {
-                        marcarClaudeFora()
+                        marcarClaudeFora { $0.comandoRecusado() }
                     }
                 case .parar:
                     ultima = error
@@ -1591,7 +1591,11 @@ enum AgenteBrainstorm {
     }
 
     /// Só o clique da pessoa chama. Abre o Terminal num `.command`. Não usa AppleScript: o app não tem permissão para controlar o Terminal.
+    /// O Claude volta à fila aqui, para valer em toda tela que oferece o login.
     static func abrirLogin() {
+        trava.lock()
+        presencaClaude.pedirLogin()
+        trava.unlock()
         let claude = caminhoClaude()
         let script = """
         #!/bin/bash
@@ -1733,12 +1737,13 @@ enum AgenteBrainstorm {
         defer { trava.unlock() }
         let guardada = memoria(papel)
         let mesmo = guardada?.repo == repo
-        return (mesmo ? guardada?.cli : nil, mesmo ? guardada?.sessao : nil, claudeFora)
+        return (mesmo ? guardada?.cli : nil, mesmo ? guardada?.sessao : nil, presencaClaude.fora)
     }
 
     private static func lembrar(repo: String, cli: String, sessao: String?, papel: BrainstormCLI.Papel) {
         trava.lock()
         defer { trava.unlock() }
+        if cli == "claude" { presencaClaude.respondeu() }
         let nova = Memoria(repo: repo, cli: cli, sessao: BrainstormCLI.sessaoUtil(sessao))
         switch papel {
         case .conversa: memoriaConversa = nova
@@ -1757,10 +1762,11 @@ enum AgenteBrainstorm {
         }
     }
 
-    private static func marcarClaudeFora() {
+    /// Claude sem login ou comando recusado: a sessão guardada dele não serve mais.
+    private static func marcarClaudeFora(_ motivo: (inout PresencaClaude) -> Void) {
         trava.lock()
         defer { trava.unlock() }
-        claudeFora = true
+        motivo(&presencaClaude)
         if memoriaConversa?.cli == "claude" { memoriaConversa = nil }
         if memoriaReescrita?.cli == "claude" { memoriaReescrita = nil }
         if memoriaHistorias?.cli == "claude" { memoriaHistorias = nil }
