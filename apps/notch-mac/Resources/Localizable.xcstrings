@@ -2600,22 +2600,6 @@
         }
       }
     },
-    "Ideia aberta: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open idea: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ideia aberta: %@"
-          }
-        }
-      }
-    },
     "Ideia acrescentada" : {
       "localizations" : {
         "en" : {

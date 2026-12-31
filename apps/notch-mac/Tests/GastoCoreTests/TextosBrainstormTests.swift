@@ -106,7 +106,6 @@ final class TextosBrainstormTests: XCTestCase {
             "Fora do cadastro",
             "Há card que pode já estar no Linear. Resolva antes de gerar de novo.",
             "Há card que pode já estar no Linear. Resolva antes de trocar de repositório.",
-            "Ideia aberta: %@",
             "Ideia sem título",
             "Ideias salvas neste Mac: abrir outra, começar uma nova ou apagar esta.",
             "Já está lá",

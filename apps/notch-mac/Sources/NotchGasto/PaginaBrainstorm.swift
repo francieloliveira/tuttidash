@@ -274,8 +274,10 @@ struct PaginaBrainstorm: View {
         HStack(spacing: 8) {
             menuDaIdeia
             Spacer(minLength: 8)
-            seletorProjeto
-            seletorRepositorio
+            if sessao.aberta != nil {
+                seletorProjeto
+                seletorRepositorio
+            }
         }
         .disabled(ideias.bloqueio != nil)
         .padding(.horizontal, 2)
@@ -307,7 +309,6 @@ struct PaginaBrainstorm: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Ideias salvas neste Mac: abrir outra, começar uma nova ou apagar esta.")
-        .accessibilityLabel(Text("Ideia aberta: \(nomeDaIdeia)"))
     }
 
     private var nomeDaIdeia: String {
@@ -344,7 +345,7 @@ struct PaginaBrainstorm: View {
     /// O botão dos menus da linha de contexto.
     private func etiquetaDeMenu(_ icone: String, _ texto: String, largura: CGFloat, cor: Color) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: icone).font(.system(size: 9, weight: .semibold))
+            Image(systemName: icone).font(.system(size: 9, weight: .semibold)).accessibilityHidden(true)
             Text(texto)
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                 .lineLimit(1)
@@ -630,10 +631,7 @@ struct PaginaBrainstorm: View {
                 .foregroundStyle(Aurora.mudo)
                 .fixedSize(horizontal: false, vertical: true)
 
-            TextEditor(text: sessao.ligacao(\.ideia))
-                // Campo novo por ideia: sem isto, «Desfazer» traria o texto da outra.
-                .id(sessao.aberta)
-                .disabled(ideias.bloqueio != nil)
+            campoDaIdeia
                 .font(.system(size: 13, design: .rounded))
                 .foregroundStyle(Aurora.texto)
                 .scrollContentBackground(.hidden)
@@ -646,6 +644,18 @@ struct PaginaBrainstorm: View {
         }
         .padding(14)
         .vidroAurora(raio: 16)
+    }
+
+    /// Sem a trava não há campo: `disabled` não impede o `TextEditor` de receber texto do teclado.
+    @ViewBuilder
+    private var campoDaIdeia: some View {
+        if ideias.bloqueio == nil {
+            TextEditor(text: sessao.ligacao(\.ideia))
+                // Campo novo por ideia: sem isto, «Desfazer» traria o texto da outra.
+                .id(sessao.aberta)
+        } else {
+            Color.clear
+        }
     }
 
     /// O status e, quando a ação principal está travada, o motivo. Um não esconde o outro.
@@ -742,6 +752,7 @@ struct PaginaBrainstorm: View {
                                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                         }
                         .buttonStyle(Pressionavel())
+                        .opacity(travaBase == nil ? 1 : 0.55)
                         .disabled(ideia.respondendo || travaBase != nil)
                         .help(travaBase ?? lente.pedidoNaTela)
                     }
