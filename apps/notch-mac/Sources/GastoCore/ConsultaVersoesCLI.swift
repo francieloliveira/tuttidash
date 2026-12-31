@@ -1,0 +1,50 @@
+import Foundation
+
+/// Consulta das versões na internet, só quando a pessoa clica em «Conferir de novo» em Ajustes.
+///
+/// O pedido não depende de a operação estar ligada, e a API não recebe esse estado. Quem consulta e
+/// grava é o verificador do pacote (`gasto_lanes/atualizacao_cli.py`); aqui só se lança e traduz a saída.
+public actor ConsultaVersoesCLI {
+    public enum Gesto: Sendable { case abrir, voltarAoApp, clique }
+    public enum Resultado: Equatable, Sendable { case feita, semResposta, moduloIndisponivel, falhou }
+
+    public static let relativo = "gasto_lanes/atualizacao_cli.py"
+
+    private let localizar: @Sendable () -> URL?
+    private let executar: @Sendable (String, [String]) -> Int32
+    private var emAndamento = false
+
+    /// `executar` pode bloquear: roda numa fila própria, fora da thread da interface.
+    public init(localizar: @escaping @Sendable () -> URL? = { ConsultaVersoesCLI.moduloDoPacote() },
+                executar: @escaping @Sendable (String, [String]) -> Int32 = { Subprocesso.rodar($0, $1).codigo }) {
+        self.localizar = localizar
+        self.executar = executar
+    }
+
+    /// `nil` = nada a fazer: o gesto não consulta, ou já há uma consulta em andamento.
+    public func pedir(_ gesto: Gesto) async -> Resultado? {
+        guard gesto == .clique, !emAndamento else { return nil }
+        guard let modulo = localizar() else { return .moduloIndisponivel }
+        emAndamento = true
+        defer { emAndamento = false }
+        let executar = self.executar
+        let codigo = await withCheckedContinuation { fim in
+            DispatchQueue.global(qos: .userInitiated).async {
+                fim.resume(returning: executar("/usr/bin/python3", ["-I", "-B", modulo.path, "--verificar", "--agora"]))
+            }
+        }
+        switch codigo {
+        case 0: return .feita
+        case 3, SIGALRM: return .semResposta  // o sinal é o limite de 90 s do verificador
+        case 2: return .moduloIndisponivel
+        default: return .falhou
+        }
+    }
+
+    /// O módulo dentro do pacote deste app. Atalho que leve para fora dele não vale.
+    public static func moduloDoPacote(_ bundle: Bundle = .main) -> URL? {
+        guard let url = ScriptsDoBundle.url(relativo, bundle: bundle), let recursos = bundle.resourceURL else { return nil }
+        let controle = recursos.resolvingSymlinksInPath().appendingPathComponent("controle").path
+        return url.resolvingSymlinksInPath().path == controle + "/" + relativo ? url : nil
+    }
+}

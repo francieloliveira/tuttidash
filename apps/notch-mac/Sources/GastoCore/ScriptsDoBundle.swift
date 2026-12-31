@@ -17,6 +17,7 @@ public enum ScriptsDoBundle {
         "tools/instalar-prova-remota",
         "tools/instalar-norte",
         "tools/instalar.py",
+        "gasto_lanes/atualizacao_cli.py",
     ]
 
     /// Caminho no bundle deste processo, se o arquivo estiver lá e for legível.
