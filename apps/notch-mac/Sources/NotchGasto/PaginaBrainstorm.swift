@@ -466,7 +466,7 @@ struct PaginaBrainstorm: View {
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: 3) {
                     if reescrevendo { EfeitoThinking() }
-                    linhasDeStatus(motivo: travaHistorias ?? travaIdeia, comStatus: !reescrevendo)
+                    linhasDeStatus(motivo: motivoDoCartao, comStatus: !reescrevendo)
                 }
             }
             Text("Gerar ideia no chat reúne a conversa e os itens marcados. Continuar o chat e gerar de novo acrescenta. A caixa continua editável.")
@@ -513,6 +513,10 @@ struct PaginaBrainstorm: View {
 
     private var travaHistorias: String? {
         TravaBrainstorm.gerarHistorias(ideia: ideaSummary, reescrevendo: reescrevendo, fase: sessao.quadro.fase)
+    }
+    private var motivoDoCartao: String? {
+        TravaBrainstorm.cartaoIdeia(ideia: ideaSummary, temNovidade: temNovidade, reescrevendo: reescrevendo,
+                                    respondendo: perguntasEmVoo > 0, fase: sessao.quadro.fase)
     }
     private var travaMensagem: String? {
         TravaBrainstorm.enviarMensagem(texto: chatInput, respondendo: perguntasEmVoo > 0)
@@ -869,7 +873,7 @@ struct PaginaBrainstorm: View {
         }
         .buttonStyle(EstiloBotaoPrincipal())
         .disabled(travaHistorias != nil)
-        .help(travaHistorias ?? "")
+        .help(travaHistorias == nil ? "" : motivoDoCartao ?? "")
     }
 
     // MARK: - Histórias

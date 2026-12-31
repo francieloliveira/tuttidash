@@ -20,6 +20,18 @@ public enum TravaBrainstorm {
         return nil
     }
 
+    /// O motivo único do cartão Ideia, que fala por «Gerar histórias» e por «Gerar ideia».
+    /// Nunca manda usar «Gerar ideia» enquanto ela também está travada.
+    public static func cartaoIdeia(ideia: String, temNovidade: Bool, reescrevendo: Bool, respondendo: Bool,
+                                   fase: FaseCards) -> String? {
+        let daIdeia = gerarIdeia(temNovidade: temNovidade, reescrevendo: reescrevendo, respondendo: respondendo)
+        if fase == .livre, !reescrevendo, CardBrainstorm.vazio(ideia), daIdeia != nil {
+            return respondendo ? agenteRespondendo
+                : String(localized: "Escreva a ideia na caixa ou converse no chat para começar.")
+        }
+        return gerarHistorias(ideia: ideia, reescrevendo: reescrevendo, fase: fase) ?? daIdeia
+    }
+
     public static func enviarMensagem(texto: String, respondendo: Bool) -> String? {
         if respondendo { return agenteRespondendo }
         if CardBrainstorm.vazio(texto) { return String(localized: "Escreva a mensagem para enviar.") }
