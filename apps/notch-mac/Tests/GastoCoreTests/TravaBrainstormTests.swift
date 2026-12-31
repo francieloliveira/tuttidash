@@ -25,6 +25,53 @@ final class TravaBrainstormTests: XCTestCase {
         XCTAssertEqual(Set(motivos.compactMap { $0 }).count, 3)
     }
 
+    private func cartao(ideia: String = "", temNovidade: Bool = false, reescrevendo: Bool = false,
+                        respondendo: Bool = false, fase: FaseCards = .livre) -> String? {
+        TravaBrainstorm.cartaoIdeia(ideia: ideia, temNovidade: temNovidade, reescrevendo: reescrevendo,
+                                    respondendo: respondendo, fase: fase)
+    }
+
+    func testTelaRecemAbertaNaoMandaUsarGerarIdeiaTravado() {
+        XCTAssertEqual(cartao(), "Escreva a ideia na caixa ou converse no chat para começar.")
+    }
+
+    func testIdeiaVaziaComAgenteRespondendoDizQueEleResponde() {
+        let respondendo = TravaBrainstorm.gerarIdeia(temNovidade: true, reescrevendo: false, respondendo: true)
+        XCTAssertEqual(cartao(temNovidade: true, respondendo: true), respondendo)
+        XCTAssertEqual(cartao(temNovidade: false, respondendo: true), respondendo)
+    }
+
+    func testMotivoDoCartaoSoCitaGerarIdeiaQuandoEstaLiberado() {
+        for ideia in ["", "um painel"] {
+            for novidade in [false, true] {
+                for reescrevendo in [false, true] {
+                    for respondendo in [false, true] {
+                        for fase in [FaseCards.livre, .gerando, .enviando] {
+                            let motivo = cartao(ideia: ideia, temNovidade: novidade, reescrevendo: reescrevendo,
+                                                respondendo: respondendo, fase: fase) ?? ""
+                            let travado = TravaBrainstorm.gerarIdeia(temNovidade: novidade, reescrevendo: reescrevendo,
+                                                                     respondendo: respondendo) != nil
+                            XCTAssertFalse(travado && motivo.contains("«Gerar ideia»"),
+                                           "ideia=\(ideia) novidade=\(novidade) respondendo=\(respondendo)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testOsOutrosMotivosDoCartaoContinuam() {
+        XCTAssertEqual(cartao(temNovidade: true),
+                       TravaBrainstorm.gerarHistorias(ideia: "", reescrevendo: false, fase: .livre))
+        XCTAssertEqual(cartao(ideia: "um painel"),
+                       TravaBrainstorm.gerarIdeia(temNovidade: false, reescrevendo: false, respondendo: false))
+        XCTAssertEqual(cartao(reescrevendo: true),
+                       TravaBrainstorm.gerarHistorias(ideia: "", reescrevendo: true, fase: .livre))
+        XCTAssertEqual(cartao(respondendo: true, fase: .gerando),
+                       TravaBrainstorm.gerarHistorias(ideia: "", reescrevendo: false, fase: .gerando))
+        XCTAssertNil(cartao(ideia: "um painel", temNovidade: true))
+    }
+
     func testMotivoDeEnviarMensagem() {
         XCTAssertNil(TravaBrainstorm.enviarMensagem(texto: "oi", respondendo: false))
         let vazia = TravaBrainstorm.enviarMensagem(texto: "  ", respondendo: false)

@@ -1916,6 +1916,22 @@
     "Esconder até a lista de alertas mudar" : {
 
     },
+    "Escreva a ideia na caixa ou converse no chat para começar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the idea in the box or talk in the chat to get started."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escreva a ideia na caixa ou converse no chat para começar."
+          }
+        }
+      }
+    },
     "Escreva a ideia ou use «Gerar ideia» para liberar as histórias." : {
       "localizations" : {
         "en" : {
