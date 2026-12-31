@@ -67,12 +67,39 @@ public struct IdeiaBrainstorm: Equatable {
     /// Campos de primeiro nível que esta versão não conhece. Voltam ao disco iguais.
     var desconhecidos: [String: NSObject] = [:]
 
+    // Só da memória: não vai ao disco nem muda `alteradaEm`.
+    /// Mensagem digitada e não enviada.
+    public var rascunho = ""
+    /// Último resultado desta ideia. `nil` = parada.
+    public var status: String?
+
     public init(id: UUID, contexto: ContextoSalvo, repositorio: String, criadaEm: Date) {
         self.id = id
         self.contexto = contexto
         self.repositorio = repositorio
         self.criadaEm = ArquivoIdeia.emMilissegundos(criadaEm)
         self.alteradaEm = self.criadaEm
+    }
+
+    /// O que vai ao disco, para saber se houve mudança.
+    var conteudo: IdeiaBrainstorm {
+        var c = IdeiaBrainstorm(id: id, contexto: contexto, repositorio: repositorio, criadaEm: criadaEm)
+        c.alteradaEm = alteradaEm
+        c.mensagens = mensagens
+        c.ideia = ideia
+        c.mensagensNaIdeia = mensagensNaIdeia
+        c.itensNaIdeia = itensNaIdeia
+        c.quadro.cards = quadro.cards
+        c.resumoDosCards = resumoDosCards
+        c.enviados = enviados
+        c.desconhecidos = desconhecidos
+        return c
+    }
+
+    /// Nada para guardar.
+    public var emBranco: Bool {
+        mensagens.isEmpty && CardBrainstorm.vazio(ideia) && quadro.cards.isEmpty && enviados.isEmpty
+            && desconhecidos.isEmpty
     }
 
     static let tetoTitulo = 60
