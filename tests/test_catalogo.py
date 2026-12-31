@@ -188,6 +188,60 @@ class ParidadeTest(unittest.TestCase):
                 self.assertEqual(C.label_de(nome), nome)
 
 
+class AtualizarTest(unittest.TestCase):
+    """Bloco `atualizar`: de onde sai a versão disponível de cada CLI."""
+
+    CLAUDE = "https://downloads.claude.ai/claude-code-releases/stable"
+
+    def test_bloco_atualizar_dos_manifestos(self):
+        def oficial(url, formato, maquina=""):
+            return {"formula": "", "npm": "",
+                    "oficial": {"url": url, "formato": formato, "maquina": maquina}}
+        opencode = {"formula": "opencode", "npm": "", "oficial": None}
+        esperado = {
+            "claude": oficial(self.CLAUDE, "texto"),
+            "codex": {"formula": "", "npm": "@openai/codex", "oficial": None},
+            "opencode": opencode,
+            "opencode-go": opencode,
+            "grok": oficial("https://x.ai/cli/stable", "texto"),
+            "deepseek": oficial("https://download.deepseek.com/dsh-desk/feeds/mac-arm64/stable-mac.yml",
+                                "yml", "arm64"),
+            "gemini": None, "copilot": None, "cursor": None,
+        }
+        disco = C.ler_diretorio(AGENTS_D)
+        self.assertEqual({nome: d["atualizar"] for nome, d in disco.items()}, esperado)
+        por_cli = {}
+        for nome, d in disco.items():
+            if d["cli"]:
+                with self.subTest(agente=nome):
+                    self.assertEqual(por_cli.setdefault(d["cli"], d["atualizar"]), d["atualizar"],
+                                     "o executável é um só: o bloco também")
+
+    def test_bloco_atualizar_malformado_vira_none(self):
+        def oficial(**troca):
+            return {"oficial": {"url": self.CLAUDE, "formato": "texto", **troca}}
+        self.assertIsNotNone(C._atualizar(oficial()), "o caso bom passa")
+        ruins = [
+            None, [], "opencode", {}, {"outra": "x"},
+            oficial(url="http://downloads.claude.ai/claude-code-releases/stable"),
+            oficial(url="https://exemplo.com/stable"),
+            oficial(url="https://x.ai.exemplo.com/cli/stable"),
+            oficial(url="https://alguem@x.ai/cli/stable"),
+            oficial(url="https://x.ai:8443/cli/stable"),
+            oficial(url="https://[x.ai/cli/stable"),
+            oficial(url=None), oficial(formato="xml"), oficial(formato=[]),
+            oficial(maquina="../x"), oficial(maquina=1),
+            {"oficial": "https://x.ai/cli/stable"},
+            {"formula": "../x"}, {"formula": "a/b"}, {"formula": 1}, {"formula": "opencode\n"},
+            {"npm": "a b"}, {"npm": "@openai/../x"}, {"npm": "@openai"}, {"npm": ["x"]},
+            # Um campo ruim derruba o bloco: metade de um bloco não é fonte confiável.
+            {"formula": "opencode", "npm": "a b"},
+        ]
+        for bloco in ruins:
+            with self.subTest(bloco=bloco):
+                self.assertIsNone(C._atualizar(bloco))
+
+
 class AgentesTest(unittest.TestCase):
     """`gasto_lanes.agentes` mantém a API antiga em cima do catálogo."""
 

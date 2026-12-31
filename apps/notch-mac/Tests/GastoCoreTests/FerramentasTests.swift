@@ -71,6 +71,21 @@ final class FerramentasTests: XCTestCase {
         }
     }
 
+    /// Só o CLI com o bloco `atualizar` tem versão para mostrar; os outros ficam com a linha de hoje.
+    func testMostraVersaoSoComBlocoAtualizar() throws {
+        let ag = try CatalogoAgentes.ler(diretorio: Fixtures.raizRepo.appendingPathComponent("agents.d"))
+        XCTAssertEqual(Set(ag.filter(\.mostraVersao).map(\.nome)),
+                       ["claude", "codex", "opencode", "opencode-go", "grok", "deepseek"])
+        let f = Ferramentas.agentes(ag)
+        XCTAssertEqual(Set(f.filter(\.mostraVersao).map(\.executavel)),
+                       ["claude", "codex", "opencode", "grok", "dsh"])
+        XCTAssertEqual(f.first { $0.executavel == "gemini" }?.mostraVersao, false)
+        XCTAssertTrue(Ferramentas.base().allSatisfy { !$0.mostraVersao })
+        for ruim in [nil, [String: Any](), "x", [1]] as [Any?] {
+            XCTAssertFalse(CatalogoAgentes.atualizarDe(ruim))
+        }
+    }
+
     func testRoteiroMostraOComandoEEsperaOEnter() {
         let cmd = #"curl -fsSL https://x/i.sh | bash; echo 'aspas'"#
         let r = Ferramentas.roteiro(titulo: "Instalar X", comando: cmd, dica: "Entre pelo navegador",

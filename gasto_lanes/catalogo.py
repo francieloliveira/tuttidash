@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -74,6 +75,7 @@ EMBUTIDOS_JSON = """\
   },
 "revisao": {"papel": "sozinho", "auto": true, "comando": ["claude", "-p", "--output-format", "text", "--permission-mode", "default", "--settings", "{settings}", "--strict-mcp-config", "--mcp-config", "{mcp}", "--max-budget-usd", "{teto}", "{flags}"], "flag_modelo": ["--model", "{modelo}"], "flag_esforco": ["--effort", "{esforco}"], "entrada": "stdin", "saida": "stdout", "modelos": ["haiku", "sonnet", "opus"], "modelo_padrao": "opus", "esforcos": ["low", "medium", "high", "xhigh"], "esforco_padrao": "high"},
 "instalar": {"comando": "curl -fsSL https://claude.ai/install.sh | bash", "entrar": "claude", "dica_entrar": "Na primeira vez o Claude Code abre o navegador para você entrar. Depois digite /exit.", "docs": "https://code.claude.com/docs/en/setup"},
+"atualizar": {"oficial": {"url": "https://downloads.claude.ai/claude-code-releases/stable", "formato": "texto"}},
 "uso": {
   "tipo": "claude",
   "fonte": "",
@@ -104,6 +106,7 @@ EMBUTIDOS_JSON = """\
   },
 "revisao": {"papel": "sozinho", "auto": true, "comando": ["codex", "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--color", "never", "--output-last-message", "{saida}", "{flags}", "-"], "flag_modelo": ["-m", "{modelo}"], "flag_esforco": ["-c", "model_reasoning_effort={esforco}"], "entrada": "stdin", "saida": "arquivo", "modelos": [], "modelo_padrao": "padrao", "esforcos": ["low", "medium", "high"], "esforco_padrao": "high"},
 "instalar": {"comando": "brew install --cask codex", "entrar": "codex", "dica_entrar": "Escolha Sign in with ChatGPT e entre pelo navegador. Depois digite /quit.", "docs": "https://github.com/openai/codex"},
+"atualizar": {"npm": "@openai/codex"},
 "uso": {
   "tipo": "codex",
   "fonte": "",
@@ -145,6 +148,7 @@ EMBUTIDOS_JSON = """\
 "acp": {"comando": ["opencode", "acp"], "ambiente_config": "OPENCODE_CONFIG_CONTENT", "chave_modelo": "model", "opcao_modelo": "model", "config": {"permission": {"edit": "ask", "bash": "ask", "webfetch": "ask"}}},
 "privacidade": "opencode",
 "instalar": {"comando": "brew install opencode", "entrar": "opencode", "dica_entrar": "Dentro do OpenCode, digite /connect e escolha o provedor da sua conta.", "docs": "https://github.com/anomalyco/opencode"},
+"atualizar": {"formula": "opencode"},
 "uso": {
   "tipo": "opencode",
   "fonte": "",
@@ -186,6 +190,7 @@ EMBUTIDOS_JSON = """\
 "revisao": {"papel": "segunda_opiniao", "auto": true, "comando": ["opencode", "run", "{flags}", "--agent", "plan", "--", "{prompt}"], "flag_modelo": ["-m", "{modelo}"], "flag_esforco": [], "entrada": "argumento", "saida": "stdout", "modelos": ["opencode-go/kimi-k3"], "modelo_padrao": "opencode-go/kimi-k3", "esforcos": [], "esforco_padrao": ""},
 "privacidade": "opencode",
 "instalar": {"comando": "brew install opencode", "entrar": "opencode", "dica_entrar": "Dentro do OpenCode, digite /connect e escolha o provedor da sua conta.", "docs": "https://github.com/anomalyco/opencode"},
+"atualizar": {"formula": "opencode"},
 "uso": {
   "tipo": "opencode",
   "fonte": "",
@@ -216,6 +221,7 @@ EMBUTIDOS_JSON = """\
   },
 "revisao": {"papel": "sozinho", "auto": true, "comando": ["grok", "{flags}", "--tools", "read_file,grep,list_dir", "--disable-web-search", "-p", "{prompt}"], "flag_modelo": ["-m", "{modelo}"], "flag_esforco": ["--effort", "{esforco}"], "entrada": "argumento", "saida": "stdout", "modelos": ["grok-4.7", "grok-4.7-build-fast"], "modelo_padrao": "grok-4.7", "esforcos": ["high"], "esforco_padrao": "high"},
 "instalar": {"comando": "curl -fsSL https://x.ai/cli/install.sh | bash", "entrar": "grok", "dica_entrar": "Na primeira vez o Grok abre o navegador para você entrar.", "docs": "https://github.com/xai-org/grok-build"},
+"atualizar": {"oficial": {"url": "https://x.ai/cli/stable", "formato": "texto"}},
 "uso": {
   "tipo": "grok",
   "fonte": "",
@@ -317,6 +323,7 @@ EMBUTIDOS_JSON = """\
   "alto": {"id": "deepseek-v4-pro", "flags": []}
   },
 "instalar": {"comando": "npm install -g @deepseek-ai/dsh", "entrar": "open -a 'DeepSeek Harness'", "dica_entrar": "Entre pela janela do app DeepSeek Harness; o CLI usa a mesma conta em ~/.dsh.", "docs": "https://github.com/deepseek-ai/deepseek-harness"},
+"atualizar": {"oficial": {"url": "https://download.deepseek.com/dsh-desk/feeds/mac-arm64/stable-mac.yml", "formato": "yml", "maquina": "arm64"}},
 "uso": {
   "tipo": "deepseek",
   "fonte": "",
@@ -374,6 +381,51 @@ def _acp(a) -> dict | None:
             "opcao_modelo": a.get("opcao_modelo") or "model"}
 
 
+#: Quem publica a versão dos CLIs que não vêm do Homebrew nem do npm.
+HOSTS_OFICIAIS = ("downloads.claude.ai", "x.ai", "download.deepseek.com")
+_FORMULA = re.compile(r"[a-z0-9][a-z0-9@._+-]*\Z")
+_PACOTE_NPM = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*\Z")
+
+
+def _oficial(o) -> dict | None:
+    """Endereço oficial do bloco `atualizar`: https, num dos hosts conhecidos."""
+    if not isinstance(o, dict):
+        return None
+    url, formato, maquina = o.get("url"), o.get("formato"), o.get("maquina", "")
+    if not isinstance(url, str) or formato not in ("texto", "yml") or maquina not in ("", "arm64", "x86_64"):
+        return None
+    try:
+        partes = urllib.parse.urlsplit(url)
+    except ValueError:
+        return None
+    # `netloc` inteiro: usuário ou porta no endereço também são recusados.
+    if partes.scheme != "https" or partes.netloc not in HOSTS_OFICIAIS:
+        return None
+    return {"url": url, "formato": formato, "maquina": maquina}
+
+
+def _atualizar(a) -> dict | None:
+    """Bloco `atualizar`: a fórmula, o pacote npm e o endereço aceitos para ler a versão disponível.
+
+    Um campo malformado derruba o bloco inteiro: o CLI fica sem versão na tela, em vez de
+    ser comparado com uma fonte que ninguém conferiu.
+    """
+    if not isinstance(a, dict):
+        return None
+    formula, npm, oficial = a.get("formula", ""), a.get("npm", ""), None
+    if formula != "" and not (isinstance(formula, str) and _FORMULA.match(formula)):
+        return None
+    if npm != "" and not (isinstance(npm, str) and _PACOTE_NPM.match(npm)):
+        return None
+    if a.get("oficial") is not None:
+        oficial = _oficial(a["oficial"])
+        if oficial is None:
+            return None
+    if not (formula or npm or oficial):
+        return None
+    return {"formula": formula, "npm": npm, "oficial": oficial}
+
+
 def _normaliza(bruto: dict) -> dict:
     """Manifesto cru -> dicionário normalizado (mesmos campos para todos)."""
     uso = bruto.get("uso") or {}
@@ -411,6 +463,8 @@ def _normaliza(bruto: dict) -> dict:
         "privacidade": bruto.get("privacidade") or None,
         # Execução por ACP (PRD lanes-acp). None = o agente não fala ACP com a lane.
         "acp": _acp(bruto.get("acp")),
+        # De onde sai a versão disponível do CLI (gasto_lanes/atualizacao_cli.py). None = sem versão na tela.
+        "atualizar": _atualizar(bruto.get("atualizar")),
         # Conta que este manifesto gasta (PRD lanes-v2). Vazio = a do próprio manifesto.
         # Ex.: `opencode-go` é uma lane da conta `opencode` (mesmo CLI, mesmo login).
         "conta": str(bruto.get("conta") or "").strip(),
