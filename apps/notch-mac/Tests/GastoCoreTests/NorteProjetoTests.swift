@@ -85,4 +85,17 @@ final class NorteProjetoTests: XCTestCase {
         XCTAssertNil(NorteProjeto.comandoInstalar(projetoID: "", arquivoNorte: pasta))
         XCTAssertTrue(ScriptsDoBundle.relativos.contains("tools/instalar-norte"))
     }
+
+    /// O resultado de um projeto não vale para o outro, e o que ainda não foi conferido conta
+    /// como norte ativo: o card precisa citar o norte que serve.
+    func testNorteAtivoNoBrainstormEDoProjetoAberto() {
+        func ativo(_ c: NorteProjeto.Conferencia?, norte: String = "docs/caminho.md") -> Bool {
+            NorteProjeto.ativoNoBrainstorm(norte: norte, projetoID: "p-feira", conferencia: c)
+        }
+        XCTAssertTrue(ativo(nil))
+        XCTAssertTrue(ativo(.init(projetoID: "p-horta", aviso: "Projeto sem norte")))
+        XCTAssertFalse(ativo(.init(projetoID: "p-feira", aviso: "PR aguardando merge")))
+        XCTAssertTrue(ativo(.init(projetoID: "p-feira", aviso: nil)))
+        XCTAssertFalse(ativo(nil, norte: ""))
+    }
 }

@@ -148,7 +148,7 @@ public final class IdeiasSalvas {
 
     /// A ideia mais recente do projeto; sem nenhuma, uma em branco. Não grava.
     public func abrir(projeto: String) -> UUID? {
-        lista(projeto: projeto).first ?? nova(contexto: .projeto(projeto), repositorio: "")
+        lista(projeto: projeto).first ?? emBranco(.projeto(projeto)) ?? nova(contexto: .projeto(projeto), repositorio: "")
     }
 
     /// A ideia da primeira tela: a última do projeto escolhido antes, senão do principal.
@@ -158,7 +158,7 @@ public final class IdeiasSalvas {
             return semProjeto.first ?? nova(contexto: .semProjeto, repositorio: "")
         }
         let id = projeto.projetoID
-        return lista(projeto: id).first
+        return lista(projeto: id).first ?? emBranco(.projeto(id))
             ?? nova(contexto: .projeto(id), repositorio: id == escolhido ? repositorio : "")
     }
 
@@ -176,16 +176,24 @@ public final class IdeiasSalvas {
     // MARK: Mudar
 
     /// Ideia nova, só na memória até ter conteúdo. Já havendo uma em branco no mesmo contexto,
-    /// devolve essa. `nil` = sem a trava, ou contexto vazio.
+    /// devolve essa, no repositório pedido. `nil` = sem a trava, ou contexto vazio.
     public func nova(contexto: ContextoSalvo, repositorio: String) -> UUID? {
         guard bloqueio == nil, contexto.valido else { return nil }
-        if let vazia = ideias.values.first(where: { $0.contexto == contexto && emBrancoSemArquivo($0) }) {
-            return vazia.id
+        if let vazia = emBranco(contexto) {
+            if ideias[vazia]?.repositorio != repositorio {
+                aoMudar()
+                ideias[vazia]?.repositorio = repositorio
+            }
+            return vazia
         }
         aoMudar()
         let i = IdeiaBrainstorm(id: UUID(), contexto: contexto, repositorio: repositorio, criadaEm: relogio())
         ideias[i.id] = i
         return i.id
+    }
+
+    private func emBranco(_ contexto: ContextoSalvo) -> UUID? {
+        ideias.values.first { $0.contexto == contexto && emBrancoSemArquivo($0) }?.id
     }
 
     private func emBrancoSemArquivo(_ i: IdeiaBrainstorm) -> Bool { i.emBranco && !gravadas.contains(i.id) }
@@ -240,8 +248,9 @@ public final class IdeiasSalvas {
     public func apagar(_ id: UUID) throws {
         if let motivo = travaApagar(id) { throw ErroDeDisco(motivo) }
         guard ideias[id] != nil else { return }
-        // A Lixeira guarda a última versão; se não der para gravar, guarda a anterior.
-        try? salvarAgora(id)
+        // A Lixeira guarda a última versão; se não der para gravar, guarda a anterior. Sem
+        // nenhuma no disco não há o que guardar: a ideia fica, com o motivo.
+        do { try salvarAgora(id) } catch where !gravadas.contains(id) { throw error } catch {}
         if gravadas.contains(id), FileManager.default.fileExists(atPath: pastaDa(id).path) {
             try lixeira(pastaDa(id))
         }

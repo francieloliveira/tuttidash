@@ -842,6 +842,19 @@ final class IdeiasSalvasTests: XCTestCase {
         XCTAssertEqual(novo(.projeto("p-antigo"), []), .semProjeto)
     }
 
+    func testNovaIdeiaUsaORepositorioPedido() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let vazia = try XCTUnwrap(ideias.nova(contexto: .projeto("p-horta"), repositorio: "app"))
+        // Ir e voltar de projeto não mexe na escolha.
+        XCTAssertEqual(ideias.abrir(projeto: "p-horta"), vazia)
+        XCTAssertEqual(ideias.ideia(vazia)?.repositorio, "app")
+        // Pedir outra devolve a mesma em branco, no repositório pedido agora.
+        XCTAssertEqual(ideias.nova(contexto: .projeto("p-horta"), repositorio: ""), vazia)
+        XCTAssertEqual(ideias.ideia(vazia)?.repositorio, "")
+        XCTAssertEqual(b.foto(), [:])
+    }
+
     // MARK: - Apagar
 
     func testApagarSoTocaAEscolhida() throws {
@@ -874,6 +887,21 @@ final class IdeiasSalvasTests: XCTestCase {
         XCTAssertEqual(b.foto(), antes)
         XCTAssertEqual(ideias.lista(projeto: "p-horta"), [Self.uuid(1)])
         XCTAssertNotNil(ideias.mudar(Self.uuid(1)) { $0.ideia = "segue viva" })
+    }
+
+    /// O alerta promete a Lixeira: sem conseguir gravar, não há o que mover e a ideia fica.
+    func testApagarIdeiaQueNuncaFoiSalvaNaoPerdeOTexto() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let id = try escrita(ideias, "nunca salva")
+        b.falha = SemEspaco()
+        XCTAssertThrowsError(try ideias.apagar(id)) { XCTAssertEqual($0.localizedDescription, "sem espaço") }
+        XCTAssertEqual(ideias.ideia(id)?.ideia, "nunca salva")
+        XCTAssertEqual(b.lixo, [])
+        b.falha = nil
+        try ideias.apagar(id)
+        XCTAssertNil(ideias.ideia(id))
+        XCTAssertEqual(b.lixo.count, 1)
     }
 
     func testApagarAvisaPendencia() throws {

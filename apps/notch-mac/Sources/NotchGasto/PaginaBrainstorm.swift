@@ -28,8 +28,8 @@ final class SessaoBrainstorm: ObservableObject {
     @Published var editingStory: UserStory?
     /// Do app inteiro: a falta de login de qualquer ideia destaca o botão.
     @Published var precisaLogin = false
-    /// Por que os cards vão sair sem o norte (nil = norte ativo). Não trava a tela.
-    @Published var avisoNorte: String?
+    /// O norte do último projeto conferido: por que os cards vão sair sem ele. Não trava a tela.
+    @Published var norteConferido: NorteProjeto.Conferencia?
     /// A pessoa já leu onde as ideias ficam.
     @Published private(set) var avisoLido = UserDefaults.standard.bool(forKey: chaveAviso)
 
@@ -185,7 +185,8 @@ struct PaginaBrainstorm: View {
                 VStack(alignment: .leading, spacing: 14) {
                     linhaDaIdeia
                     avisosDasIdeias
-                    if let aviso = sessao.avisoNorte {
+                    if let conferido = sessao.norteConferido, conferido.projetoID == projetoAtual?.projetoID,
+                       let aviso = conferido.aviso {
                         Label(aviso, systemImage: "exclamationmark.triangle")
                             .fontePainel(11.5)
                             .foregroundStyle(TemaPainel.amarelo)
@@ -222,11 +223,11 @@ struct PaginaBrainstorm: View {
         .task(id: projetoAtual?.projetoID ?? "") {
             // Confere o norte do projeto do contexto ao abrir e ao trocar de projeto
             // (busca a main); não trava a tela.
-            guard let p = projetoAtual else { sessao.avisoNorte = nil; return }
+            guard let p = projetoAtual else { sessao.norteConferido = nil; return }
             let e = await Task.detached { NorteProjeto.estado(p, buscar: true) }.value
             // Trocou de projeto enquanto lia: o aviso já é de outro.
             guard !Task.isCancelled else { return }
-            sessao.avisoNorte = NorteProjeto.avisoBrainstorm(e)
+            sessao.norteConferido = .init(projetoID: p.projetoID, aviso: NorteProjeto.avisoBrainstorm(e))
         }
         .alert("Trocar o contexto do Brainstorm?", isPresented: trocandoRepositorio) {
             Button("Cancelar", role: .cancel) { trocaPendente = nil }
@@ -911,7 +912,8 @@ struct PaginaBrainstorm: View {
     /// `texto` pronto (atalho). `nil` lê o campo do chat. A idéia vai no prompt, não no balão.
     /// O norte do projeto está ativo e vai na conversa: a lente que depende dele aparece.
     private var norteNaConversa: Bool {
-        !contexto.norte.isEmpty && sessao.avisoNorte == nil
+        NorteProjeto.ativoNoBrainstorm(norte: contexto.norte, projetoID: projetoAtual?.projetoID,
+                                       conferencia: sessao.norteConferido)
     }
 
     /// `lente`: o balão mostra o rótulo dela no idioma da tela; o agente recebe o pedido em português.
@@ -1417,18 +1419,24 @@ struct PaginaBrainstorm: View {
     private func contarEnvio(_ r: ResumoEnvio, de id: UUID, onde: String) {
         var linhas = r.naoCriados.map { "\($0.titulo): \($0.motivo)" }
         if !r.incertos.isEmpty {
-            linhas.append(String(localized: "Podem já estar no Linear:") + " " + r.incertos.joined(separator: ", "))
+            linhas.append(String(localized: "Podem já estar no Linear:"))
+            linhas += r.incertos.map { "\($0.titulo): \($0.motivo)" }
         }
-        if let motivo = r.parou { linhas.append(String(localized: "O envio parou antes do fim: \(motivo)")) }
+        let parou = r.parou.map { String(localized: "O envio parou antes do fim: \($0)") }
+        if let parou { linhas.append(parou) }
         let detalhe = linhas.joined(separator: "\n")
         let feitos = r.criados.count
         if feitos > 0 {
             let falhas = r.naoCriados.count + r.incertos.count
             ideias.mudar(id) {
-                $0.status = falhas == 0 && r.parou == nil ? "\(feitos) cards no Linear · \(onde)"
-                    : "\(feitos) ok, \(falhas) falha(s) · \(onde)"
+                $0.status = parou ?? (falhas == 0 ? "\(feitos) cards no Linear · \(onde)"
+                    : "\(feitos) ok, \(falhas) falha(s) · \(onde)")
             }
-            CentralAvisos.compartilhada.ok("\(feitos) card(s) no Linear", detalhe.isEmpty ? "Projeto: \(onde)" : detalhe)
+            if parou == nil {
+                CentralAvisos.compartilhada.ok("\(feitos) card(s) no Linear", detalhe.isEmpty ? "Projeto: \(onde)" : detalhe)
+            } else {
+                CentralAvisos.compartilhada.erro("\(feitos) card(s) no Linear", detalhe)
+            }
         } else if !linhas.isEmpty {
             ideias.mudar(id) { $0.status = "Falha no envio" }
             CentralAvisos.compartilhada.erro(

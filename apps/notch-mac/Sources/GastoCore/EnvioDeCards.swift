@@ -58,8 +58,8 @@ public struct ResumoEnvio: Equatable, Sendable {
 
     public var criados: [CardCriado] = []
     public var naoCriados: [Falha] = []
-    /// Títulos dos cards que podem já estar no Linear.
-    public var incertos: [String] = []
+    /// Podem já estar no Linear; o motivo é o que ele ou o proxy respondeu.
+    public var incertos: [Falha] = []
     /// Por que o envio parou antes do fim. `nil` = passou por todos.
     public var parou: String?
 
@@ -96,7 +96,7 @@ public enum EnvioDeCards {
             switch resultado {
             case .criado(let c): resumo.criados.append(c)
             case .naoCriado(let motivo): resumo.naoCriados.append(.init(titulo: card.title, motivo: motivo))
-            case .incerto: resumo.incertos.append(card.title)
+            case .incerto(let motivo): resumo.incertos.append(.init(titulo: card.title, motivo: motivo))
             }
         }
         return resumo

@@ -14,7 +14,7 @@ public struct QuadroBrainstorm<Card> {
     public private(set) var fase: FaseCards = .livre
     /// Quantos cards a geração pedida vai substituir, à espera do «sim».
     public private(set) var confirmacao: Int?
-    /// Número da geração em curso. É só dos cards: o chat tem o dele (`conversaGeracao`).
+    /// Número da geração em curso. É só dos cards.
     private var numero = 0
 
     public init() {}
@@ -56,7 +56,7 @@ public struct QuadroBrainstorm<Card> {
         if fase == .enviando { fase = .livre }
     }
 
-    /// Trocar de repositório, de projeto ou limpar tudo: a resposta em curso deixa de valer.
+    /// Trocar de repositório: a resposta em curso deixa de valer.
     /// Um envio não para por isso, e a tela continua ocupada até ele terminar.
     public mutating func invalidarGeracao() {
         numero += 1

@@ -234,7 +234,7 @@ final class EnvioDeCardsTests: XCTestCase {
             }
         }
         XCTAssertEqual(r.naoCriados, [.init(titulo: "card 201", motivo: "proxy do Linear indisponível")])
-        XCTAssertEqual(r.incertos, ["card 202"])
+        XCTAssertEqual(r.incertos, [.init(titulo: "card 202", motivo: "timed out")])
         XCTAssertEqual(r.criados.map(\.identifier), ["TST-3"])
         XCTAssertNil(r.parou)
         let i = try XCTUnwrap(ideias.ideia(id))

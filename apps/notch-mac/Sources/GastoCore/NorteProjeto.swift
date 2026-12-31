@@ -59,6 +59,25 @@ public enum NorteProjeto {
         }
     }
 
+    /// O aviso de um projeto. Não vale para outro.
+    public struct Conferencia: Equatable, Sendable {
+        public var projetoID: String
+        public var aviso: String?
+
+        public init(projetoID: String, aviso: String?) {
+            self.projetoID = projetoID
+            self.aviso = aviso
+        }
+    }
+
+    /// O card precisa citar o norte? Enquanto o projeto não foi conferido, sim: o contrário
+    /// deixaria aprovar sem ele logo depois de trocar de projeto.
+    public static func ativoNoBrainstorm(norte: String, projetoID: String?, conferencia: Conferencia?) -> Bool {
+        guard !norte.isEmpty else { return false }
+        guard let conferencia, conferencia.projetoID == projetoID else { return true }
+        return conferencia.aviso == nil
+    }
+
     /// Aviso para o Brainstorm quando os cards vão sair sem o norte. nil = norte ativo.
     /// Não trava nada: o dono continua trabalhando e sabe por quê o card não cita o norte.
     public static func avisoBrainstorm(_ e: Estado) -> String? {
