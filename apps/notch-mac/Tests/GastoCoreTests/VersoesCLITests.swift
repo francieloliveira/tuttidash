@@ -129,7 +129,12 @@ final class VersoesCLITests: XCTestCase {
                       "Atrasado: atualize pelo app", "Só aviso: instalação que o TuttiDash não reconhece",
                       "Só aviso: fórmula de outro repositório do Homebrew",
                       "Instalador próprio", "Outra origem", "instalada %@", "instalada: sem dado",
-                      "disponível %@", "disponível: sem dado", "canal estável %@", "dado de %@"]
+                      "disponível %@", "disponível: sem dado", "canal estável %@", "dado de %@",
+                      "Consultando versões…",
+                      "Não consegui consultar todas as versões agora. Nas que falharam, vale o último dado, com a data.",
+                      "O verificador de versões não está no app ou foi recusado. Reinstale o TuttiDash.",
+                      "A consulta de versões falhou. Vale o último dado gravado.",
+                      "As versões são conferidas a cada 6 horas com a operação ligada, ou quando você clica em Conferir de novo."]
         for chave in chaves {
             XCTAssertEqual(valor(chave, "pt-BR"), chave)
             let ingles = valor(chave, "en") ?? ""

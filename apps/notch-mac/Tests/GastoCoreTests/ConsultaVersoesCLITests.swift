@@ -117,6 +117,16 @@ final class ConsultaVersoesCLITests: XCTestCase {
         XCTAssertEqual(Subprocesso.rodar("/bin/sh", ["-c", "kill -ALRM $$"]).codigo, 14)
     }
 
+    func testAvisoDeCadaResultado() {
+        XCTAssertNil(ConsultaVersoesCLI.Resultado.feita.aviso)
+        XCTAssertEqual(ConsultaVersoesCLI.Resultado.semResposta.aviso,
+                       "Não consegui consultar todas as versões agora. Nas que falharam, vale o último dado, com a data.")
+        XCTAssertEqual(ConsultaVersoesCLI.Resultado.moduloIndisponivel.aviso,
+                       "O verificador de versões não está no app ou foi recusado. Reinstale o TuttiDash.")
+        XCTAssertEqual(ConsultaVersoesCLI.Resultado.falhou.aviso,
+                       "A consulta de versões falhou. Vale o último dado gravado.")
+    }
+
     /// O app só acha o módulo se o `build.sh` o copiar e a âncora de integridade o conhecer.
     func testModuloEstaNasListasDoPacote() throws {
         XCTAssertTrue(ScriptsDoBundle.relativos.contains(ConsultaVersoesCLI.relativo))
