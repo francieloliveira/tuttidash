@@ -33,8 +33,8 @@ final class SessaoBrainstorm: ObservableObject {
     }
 
     @Published private(set) var naFolha: CardNaFolha?
-    /// Do app inteiro: a falta de login de qualquer ideia destaca o botão.
-    @Published var precisaLogin = false
+    /// Do app inteiro, igual em qualquer ideia. Quem decide é `AgenteBrainstorm.login`.
+    @Published var login = LoginClaude.Estado.desconhecido
     /// O norte do último projeto conferido: por que os cards vão sair sem ele. Não trava a tela.
     @Published var norteConferido: NorteProjeto.Conferencia?
     /// A pessoa já leu onde as ideias ficam.
@@ -233,10 +233,15 @@ struct PaginaBrainstorm: View {
                 footerBar
             }
         }
-        .onAppear { sessao.preparar(projetos) }
+        .onAppear {
+            sessao.preparar(projetos)
+            sessao.login = AgenteBrainstorm.login.estado
+            AgenteBrainstorm.login.conferir()
+        }
         .onChange(of: projetos) { _, novos in sessao.preparar(novos) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if ideias.bloqueio != nil { sessao.preparar(projetos) }
+            AgenteBrainstorm.login.conferir(voltouAoApp: true)
         }
         .task(id: projetoAtual?.projetoID ?? "") {
             // Confere o norte do projeto do contexto ao abrir e ao trocar de projeto
@@ -727,21 +732,42 @@ struct PaginaBrainstorm: View {
 
     // MARK: - Chat (auxiliar)
 
+    /// Sem login confirmado, o botão de entrar. Com ele, o estado, e entrar de novo fica no menu.
+    @ViewBuilder
+    private var loginDoClaude: some View {
+        if sessao.login == .conectado {
+            Menu {
+                Button { AgenteBrainstorm.abrirLogin() } label: {
+                    Label("Entrar de novo ou trocar de conta…", systemImage: "arrow.triangle.2.circlepath")
+                }
+            } label: {
+                etiquetaDeMenu("checkmark.circle", String(localized: "Claude conectado"), largura: 160, cor: Aurora.verde)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("O Claude tem login neste Mac. O menu abre o Terminal para entrar de novo ou trocar de conta.")
+        } else {
+            let falta = sessao.login == .semLogin
+            Button { AgenteBrainstorm.abrirLogin() } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "person.crop.circle.badge.checkmark")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("Entrar no Claude")
+                }
+                .foregroundStyle(falta ? Aurora.ambar : Color.white.opacity(0.92))
+            }
+            .buttonStyle(EstiloBotaoSecundario(compacto: true))
+            .overlay { if falta { Capsule().strokeBorder(Aurora.ambar, lineWidth: 1.5) } }
+        }
+    }
+
     private var chatSection: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 RotuloSecao(titulo: "Chat", icone: "bubble.left.and.bubble.right", cor: Aurora.azul)
                 Spacer(minLength: 8)
-                Button { AgenteBrainstorm.abrirLogin() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "person.crop.circle.badge.checkmark")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("Entrar no Claude")
-                    }
-                    .foregroundStyle(sessao.precisaLogin ? Aurora.ambar : Color.white.opacity(0.92))
-                }
-                .buttonStyle(EstiloBotaoSecundario(compacto: true))
-                .overlay { if sessao.precisaLogin { Capsule().strokeBorder(Aurora.ambar, lineWidth: 1.5) } }
+                loginDoClaude.frame(minHeight: 24)  // trocar de estado não mexe na página
             }
 
             ScrollView {
@@ -971,7 +997,6 @@ struct PaginaBrainstorm: View {
         let contexto = self.contexto
         Task {
             let resp: String
-            var faltaLogin = false
             do {
                 resp = try await AgenteBrainstorm.responder(
                     id: id, mensagem: mensagem.pedidoAoAgente,
@@ -979,10 +1004,8 @@ struct PaginaBrainstorm: View {
                     historico: [SessaoBrainstorm.mensagemInicial] + i.mensagens, contexto: contexto)
             } catch {
                 resp = error.localizedDescription
-                faltaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
             }
-            await MainActor.run { [faltaLogin] in
-                sessao.precisaLogin = faltaLogin
+            await MainActor.run {
                 let fala = BrainstormCLI.separarItens(resp)
                 let visivel = fala.texto.isEmpty
                     ? (fala.itens.isEmpty ? resp : String(localized: "Marque com + o que entra na ideia."))
@@ -1063,7 +1086,6 @@ struct PaginaBrainstorm: View {
                         }
                     }
                 case .failure(let error):
-                    sessao.precisaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
                     ideias.mudar(id) {
                         $0.reescrevendo = false
                         $0.status = error.localizedDescription
@@ -1351,7 +1373,6 @@ struct PaginaBrainstorm: View {
                         $0.mensagens.append(.doApp("Histórias da ideia, cada uma com esforço e lane do catálogo. Marque as que seguem."))
                     }
                 case .failure(let error):
-                    sessao.precisaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
                     ideias.mudar(id) { $0.status = error.localizedDescription }
                 }
             }
@@ -1646,6 +1667,9 @@ enum AgenteBrainstorm {
     private static var sessoes = SessoesAgente()
     /// Se o Claude entra nas próximas perguntas. Só se lê e muda com a `trava`.
     private static var presencaClaude = PresencaClaude()
+    /// O que a tela mostra do login. Não muda a fila acima.
+    static let login = LoginClaude(consultar: { LoginClaude.consultar(binario("claude")) },
+                                   aoMudar: { SessaoBrainstorm.viva?.login = $0 })
 
     /// Pasta do contexto: o repositório escolhido, senão o principal do projeto.
     /// `nil` = contexto sem pasta, ou pasta que não existe neste Mac.
@@ -1765,6 +1789,7 @@ enum AgenteBrainstorm {
     /// o comando. Erro depois de rodar não dispara outro agente.
     private static func responderSync(repo: URL, preferida: String, completo: String, curto: String,
                                       papel: BrainstormCLI.Papel, id: UUID? = nil) throws -> String {
+        let pergunta = login.comecarPergunta()
         let foto = lerMemoria(repo: repo.path, papel: papel, id: id)
         let ordem = BrainstormCLI.fila(preferida: preferida, escolhida: foto.cli, claudeFora: foto.claudeFora)
         var ultima: Error = Falha.semClaude
@@ -1772,8 +1797,9 @@ enum AgenteBrainstorm {
         var encerrar = false
         for cli in ordem {
             guard let bin = binario(cli) else { continue }
-            if cli == "claude", foto.cli != "claude", claudeDeslogado(bin) {
+            if cli == "claude", foto.cli != "claude", LoginClaude.consultar(bin) == .semLogin {
                 marcarClaudeFora { $0.faltouLogin() }
+                login.statusSemLogin()
                 pediuLogin = true
                 ultima = Falha.semLogin
                 continue
@@ -1791,7 +1817,10 @@ enum AgenteBrainstorm {
                         ultima = error
                         if ehSemLogin(error) {
                             pediuLogin = true
-                            if cli == "claude" { marcarClaudeFora { $0.faltouLogin() } }
+                            if cli == "claude" {
+                                marcarClaudeFora { $0.faltouLogin() }
+                                login.faltouLogin(pergunta: pergunta)
+                            }
                             continue
                         }
                         encerrar = true
@@ -1800,7 +1829,10 @@ enum AgenteBrainstorm {
                     ultima = error
                     if ehSemLogin(error) {
                         pediuLogin = true
-                        if cli == "claude" { marcarClaudeFora { $0.faltouLogin() } }
+                        if cli == "claude" {
+                            marcarClaudeFora { $0.faltouLogin() }
+                            login.faltouLogin(pergunta: pergunta)
+                        }
                     } else if cli == "claude", BrainstormCLI.flagDesconhecida(texto(de: error)) {
                         marcarClaudeFora { $0.comandoRecusado() }
                     }
@@ -1811,6 +1843,8 @@ enum AgenteBrainstorm {
             }
             if encerrar { break }
         }
+        // O erro manda clicar em «Entrar no Claude»: o botão tem de estar lá, mesmo se quem falhou foi outro.
+        if pediuLogin { login.faltouLogin(pergunta: pergunta) }
         throw pediuLogin ? Falha.semLogin : ultima
     }
 
@@ -1836,6 +1870,7 @@ enum AgenteBrainstorm {
         trava.lock()
         presencaClaude.pedirLogin()
         trava.unlock()
+        login.pedirLogin()
         let claude = caminhoClaude()
         let script = """
         #!/bin/bash
@@ -1870,13 +1905,6 @@ enum AgenteBrainstorm {
             if FileManager.default.isExecutableFile(atPath: candidato) { return candidato }
         }
         return nil
-    }
-
-    private static func semSessao(_ texto: String) -> Bool {
-        let l = texto.lowercased()
-        let marcas = ["not logged in", "please run /login", "unauthorized", "not authenticated",
-                      "authentication required", "login required", "run /connect", "no credentials"]
-        return marcas.contains { l.contains($0) }
     }
 
     private static func executar(cli: String, bin: String, repo: URL, prompt: String,
@@ -1935,41 +1963,12 @@ enum AgenteBrainstorm {
         let erro = String(data: dadosErro, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let combinado = [lido.texto, erro].filter { !$0.isEmpty }.joined(separator: "\n")
-        if processo.terminationStatus != 0 || lido.erro || semSessao(combinado) {
-            if semSessao(combinado) { throw Falha.semLogin }
+        if processo.terminationStatus != 0 || lido.erro || LoginClaude.semSessao(combinado) {
+            if LoginClaude.semSessao(combinado) { throw Falha.semLogin }
             throw Falha.saida(processo.terminationStatus, combinado.isEmpty ? "sem saída" : combinado)
         }
         if lido.texto.isEmpty { throw Falha.vazio }
         return lido
-    }
-
-    /// true só quando o status deixa claro que não há sessão. Timeout ou saída ambígua não pula o Claude.
-    private static func claudeDeslogado(_ bin: String) -> Bool {
-        let processo = Process()
-        processo.executableURL = URL(fileURLWithPath: bin)
-        processo.arguments = ["auth", "status"]
-        let pipe = Pipe()
-        processo.standardOutput = pipe
-        processo.standardError = pipe
-        processo.standardInput = FileHandle.nullDevice
-        guard (try? processo.run()) != nil else { return false }
-        let grupo = DispatchGroup()
-        grupo.enter()
-        var dados = Data()
-        DispatchQueue.global(qos: .utility).async {
-            dados = pipe.fileHandleForReading.readDataToEndOfFile()
-            grupo.leave()
-        }
-        if grupo.wait(timeout: .now() + 4) == .timedOut {
-            if processo.isRunning { processo.terminate() }
-            grupo.wait()
-            return false
-        }
-        if processo.isRunning { processo.waitUntilExit() }
-        guard processo.terminationStatus != 0 else { return false }
-        let texto = String(data: dados, encoding: .utf8) ?? ""
-        let compacto = texto.lowercased().replacingOccurrences(of: " ", with: "")
-        return semSessao(texto) || compacto.contains("\"loggedin\":false")
     }
 
     private static func lerMemoria(repo: String, papel: BrainstormCLI.Papel,
@@ -1983,7 +1982,7 @@ enum AgenteBrainstorm {
     private static func lembrar(repo: String, cli: String, sessao: String?, papel: BrainstormCLI.Papel, id: UUID?) {
         trava.lock()
         defer { trava.unlock() }
-        if cli == "claude" { presencaClaude.respondeu() }
+        if cli == "claude" { presencaClaude.respondeu(); login.respondeu() }
         if let id { sessoes.lembrar(ideia: id, papel: papel, pasta: repo, cli: cli, sessao: sessao) }
     }
 
@@ -1997,7 +1996,7 @@ enum AgenteBrainstorm {
 
     private static func ehSemLogin(_ erro: Error) -> Bool {
         if let falha = erro as? Falha, case .semLogin = falha { return true }
-        return semSessao(texto(de: erro))
+        return LoginClaude.semSessao(texto(de: erro))
     }
 
     private static func texto(de erro: Error) -> String {
@@ -2009,14 +2008,14 @@ enum AgenteBrainstorm {
         guard let falha = erro as? Falha else {
             let descricao = erro.localizedDescription
             return BrainstormCLI.seguinte(texto: descricao, codigo: nil,
-                                           semLogin: semSessao(descricao), tinhaSessao: tinhaSessao)
+                                           semLogin: LoginClaude.semSessao(descricao), tinhaSessao: tinhaSessao)
         }
         switch falha {
         case .semLogin:
             return .proximo
         case .saida(let codigo, let detalhe):
             return BrainstormCLI.seguinte(texto: detalhe, codigo: codigo,
-                                           semLogin: semSessao(detalhe), tinhaSessao: tinhaSessao)
+                                           semLogin: LoginClaude.semSessao(detalhe), tinhaSessao: tinhaSessao)
         case .vazio, .semRepo, .semClaude:
             return .parar
         }
