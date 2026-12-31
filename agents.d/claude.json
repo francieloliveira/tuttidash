@@ -21,6 +21,7 @@
   },
 "revisao": {"papel": "sozinho", "auto": true, "comando": ["claude", "-p", "--output-format", "text", "--permission-mode", "default", "--settings", "{settings}", "--strict-mcp-config", "--mcp-config", "{mcp}", "--max-budget-usd", "{teto}", "{flags}"], "flag_modelo": ["--model", "{modelo}"], "flag_esforco": ["--effort", "{esforco}"], "entrada": "stdin", "saida": "stdout", "modelos": ["haiku", "sonnet", "opus"], "modelo_padrao": "opus", "esforcos": ["low", "medium", "high", "xhigh"], "esforco_padrao": "high"},
 "instalar": {"comando": "curl -fsSL https://claude.ai/install.sh | bash", "entrar": "claude", "dica_entrar": "Na primeira vez o Claude Code abre o navegador para você entrar. Depois digite /exit.", "docs": "https://code.claude.com/docs/en/setup"},
+"atualizar": {"oficial": {"url": "https://downloads.claude.ai/claude-code-releases/stable", "formato": "texto"}},
 "uso": {
   "tipo": "claude",
   "fonte": "",

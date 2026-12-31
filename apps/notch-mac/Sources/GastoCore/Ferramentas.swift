@@ -27,13 +27,16 @@ public struct Ferramenta: Identifiable, Equatable, Sendable {
     /// nil = não dá para saber pelo app; true/false quando dá (ex.: `gh auth status`).
     public var conectada: Bool?
     public var opcional: Bool
+    /// true = a tela mostra as versões deste CLI (o manifesto tem o bloco `atualizar`).
+    public var mostraVersao: Bool
 
     public init(id: String, nome: String, tipo: Tipo, paraQue: String, executavel: String, instalar: String,
                 entrar: String = "", dicaEntrar: String = "", docs: URL? = nil, encontrada: String? = nil,
-                conectada: Bool? = nil, opcional: Bool = false) {
+                conectada: Bool? = nil, opcional: Bool = false, mostraVersao: Bool = false) {
         self.id = id; self.nome = nome; self.tipo = tipo; self.paraQue = paraQue; self.executavel = executavel
         self.instalar = instalar; self.entrar = entrar; self.dicaEntrar = dicaEntrar; self.docs = docs
         self.encontrada = encontrada; self.conectada = conectada; self.opcional = opcional
+        self.mostraVersao = mostraVersao
     }
 }
 
@@ -90,7 +93,7 @@ public enum Ferramentas {
                               paraQue: a.optIn ? String(localized: "Conta de uso (opcional).")
                                                : String(localized: "Agente que trabalha nas lanes."),
                               executavel: exe, instalar: i.comando, entrar: i.entrar, dicaEntrar: i.dicaEntrar,
-                              docs: URL(string: i.docs), opcional: a.optIn)
+                              docs: URL(string: i.docs), opcional: a.optIn, mostraVersao: a.mostraVersao)
         }
     }
 

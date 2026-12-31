@@ -1,8 +1,11 @@
-"""FRA-608: lock do ciclo, PATH, retomada citada e permissões do dispatcher."""
+"""FRA-608: lock do ciclo, PATH, retomada citada e permissões do dispatcher; lançamento do verificador de versões."""
+import datetime as dt
 import fcntl
+import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +17,8 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "lanes"))
 
 import dispatcher as d  # noqa: E402
+
+APP_ABERTA = d.app_aberta
 
 
 class ConsistenciaDispatcher(unittest.TestCase):
@@ -97,6 +102,100 @@ class ConsistenciaDispatcher(unittest.TestCase):
         self.assertIn("O_NOFOLLOW", agente)
         self.assertIn("0600", agente)
         self.assertNotIn("0644", agente)
+
+
+class VerificadorDeVersoes(unittest.TestCase):
+    """O ciclo só lê o disco e lança `atualizacao_cli.py --verificar`; a rede fica no outro processo.
+
+    `Popen` é falso e a lista de CLIs instalados também: nada é aberto nem lido fora da pasta temporária.
+    """
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.cfg = {}
+        self.passos = []
+        self.popen = mock.Mock(side_effect=lambda *a, **k: self.passos.append("lançou") or mock.DEFAULT)
+        self.registro = []
+        self.app = mock.Mock(return_value=True)
+        self.v = d.atualizacao_cli
+        for alvo, nome, valor in (
+                (d, "STATE_DIR", self.tmp), (d, "PAUSE_FILE", self.tmp / "PAUSE"), (d, "MODE_FILE", self.tmp / "modo"),
+                (d, "log", self.registro.append), (d, "app_aberta", self.app),
+                (d, "_cfg", lambda chave, padrao=None: self.cfg.get(chave, padrao)),
+                (d, "_ciclo_simultaneo", lambda real, verbose: self.passos.append("simultâneo") or 7),
+                # Sem projeto cadastrado o ciclo comum termina antes de qualquer rede.
+                (d.projetos, "recarregar", lambda: self.passos.append("comum")),
+                (d.projetos, "configurado", lambda: False),
+                (d.subprocess, "Popen", self.popen),
+                (self.v, "instaladas_agora", lambda: {"opencode": self.v.Instalada("homebrew", "2.0.29")})):
+            p = mock.patch.object(alvo, nome, valor)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def gravar(self, **idade):
+        selo = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(**idade)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        (self.tmp / "versoes-clis.json").write_text(json.dumps({"schema": 1, "clis": {"opencode": {
+            "origem": "homebrew", "instalada": "2.0.29", "disponivel": "2.5.1", "disponivel_em": selo,
+            "tentado_em": selo, "situacao": "ha_versao_nova", "motivo": ""}}}), encoding="utf-8")
+
+    def test_lanca_sem_esperar(self):
+        self.assertEqual(d.run(True, False), 0)
+        script = str(RAIZ / "gasto_lanes" / "atualizacao_cli.py")
+        self.popen.assert_called_once_with(
+            ["/usr/bin/python3", "-I", "-B", script, "--verificar"], stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.assertEqual(self.popen.return_value.mock_calls, [], "nem wait nem communicate")
+        self.gravar(hours=7)
+        d.run(True, False)
+        self.assertEqual(self.popen.call_count, 2, "dado vencido")
+
+    def test_nao_lanca(self):
+        d.run(False, False)
+        self.popen.assert_not_called()
+        self.app.return_value = False
+        d.run(True, False)
+        self.popen.assert_not_called()
+        self.app.return_value = True
+        d.PAUSE_FILE.touch()
+        d.run(True, False)
+        self.popen.assert_not_called()
+        d.PAUSE_FILE.unlink()
+        self.gravar(minutes=5)
+        d.run(True, False)
+        self.popen.assert_not_called()
+        (self.tmp / "versoes-clis.json").unlink()
+        with mock.patch.object(d, "atualizacao_cli", None):
+            d.run(True, False)
+        self.popen.assert_not_called()
+        self.assertEqual([r for r in self.registro if "versões" in r], [])
+
+    def test_lanca_nos_dois_modos(self):
+        self.assertEqual(d.run(True, False), 0)
+        self.cfg["agenda.simultaneo"] = True
+        self.assertEqual(d.run(True, False), 7)
+        self.assertEqual(self.passos, ["lançou", "comum", "lançou", "simultâneo"])
+
+    def test_headless_com_app_fechado_verifica(self):
+        """A fatia de atualização não pode usar este gancho para trocar CLI: aqui o app pode estar fechado."""
+        self.app.side_effect = APP_ABERTA
+        with mock.patch.object(d, "APP_PID", self.tmp / "nao-existe.pid"), \
+                mock.patch.object(d, "proxy_vivo", return_value=True):
+            d.run(True, False)
+            self.popen.assert_not_called()
+            self.cfg["agenda.headless"] = True
+            d.run(True, False)
+        self.popen.assert_called_once()
+
+    def test_erro_no_lancamento_nao_derruba_o_ciclo(self):
+        self.cfg["agenda.simultaneo"] = True
+        self.popen.side_effect = OSError("sem processo")
+        self.assertEqual(d.run(True, False), 7)
+        self.assertEqual(self.passos, ["simultâneo"])
+        self.assertEqual(len([r for r in self.registro if "sem processo" in r]), 1)
+        with mock.patch.object(self.v, "ler_estado", side_effect=RuntimeError("leitura quebrada")):
+            self.assertEqual(d.run(True, False), 7)
+        self.assertTrue(any("leitura quebrada" in r for r in self.registro))
 
 
 if __name__ == "__main__":

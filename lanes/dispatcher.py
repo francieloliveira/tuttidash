@@ -63,7 +63,7 @@ def _ativar_modulos() -> Path:
     if ".transcentia" in str(pasta) or ".transcentia" in str(catalogo) or not catalogo.is_file():
         sys.exit("catalogo não está no bundle; import recusado")
     for nome in ("agenda.py", "eventos.py", "projetos.py", "privacidade.py", "linear_ids.py",
-                 "fila.py", "config.py", "proxy_linear.py", "gasto_privado.py"):
+                 "fila.py", "config.py", "proxy_linear.py", "gasto_privado.py", "atualizacao_cli.py"):
         arq = pasta / nome
         if not arq.exists():
             continue
@@ -106,6 +106,10 @@ try:
     import revisao_ia  # noqa: E402  só a redação de segredo, a mesma do comentário do revisor
 except ModuleNotFoundError:  # pragma: no cover - sem o módulo: as notas da lane não são publicadas
     revisao_ia = None
+try:
+    import atualizacao_cli  # noqa: E402  versões dos CLIs em Ajustes
+except ModuleNotFoundError:  # pragma: no cover - sem o módulo: a tela fica com o último dado
+    atualizacao_cli = None
 
 # --- Workspace Linear ---------------------------------------------------------
 # Nenhum id no código (FRA-565): vêm da config (`linear.*`), do cache
@@ -1375,6 +1379,26 @@ def atualizar_privacidade() -> None:
         log(f"privacidade OpenCode conferida: {resumo or 'nenhuma fonte lida'}")
     except Exception as exc:  # noqa: BLE001 — nunca derruba o ciclo
         log(f"privacidade OpenCode: erro ao conferir ({exc}); vale a última conferência")
+
+
+def verificar_versoes_clis() -> None:
+    """Lança o verificador de versões se o disco mudou ou alguma consulta venceu, sem esperar por ele.
+
+    Só leitura. Com `agenda.headless` isto roda com o app fechado, então não serve para trocar CLI.
+    """
+    if atualizacao_cli is None:
+        return
+    try:
+        if not atualizacao_cli.precisa_verificar(atualizacao_cli.ler_estado(STATE_DIR),
+                                                 atualizacao_cli.instaladas_agora(),
+                                                 dt.datetime.now(dt.timezone.utc)):
+            return
+        script = Path(catalogo.__file__).resolve().with_name("atualizacao_cli.py")
+        subprocess.Popen(["/usr/bin/python3", "-I", "-B", str(script), "--verificar"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except Exception as exc:  # noqa: BLE001 — nunca derruba o ciclo
+        log(f"versões dos CLIs: não lancei o verificador ({exc}); vale o último dado")
 
 
 def deepseek_esforco(effort: str, lane: str = "deepseek") -> str:
@@ -6047,6 +6071,9 @@ def run(real: bool, verbose: bool) -> int:
         log("ciclo: outro dispatcher segura dispatcher.lock; não mato sessão nem worktree")
         return 0
     try:
+        # Aqui, e não no ciclo: o simultâneo não passa pelas atualizações do ciclo comum.
+        if real and app_aberta() and not PAUSE_FILE.exists():
+            verificar_versoes_clis()
         return _ciclo(real, verbose)
     finally:
         fcntl.flock(fh, fcntl.LOCK_UN)

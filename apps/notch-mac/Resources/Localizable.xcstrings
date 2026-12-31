@@ -593,6 +593,22 @@
     "A ANTHROPIC_API_KEY foi recusada. Confira a chave e reabra os Ajustes." : {
 
     },
+    "A consulta de versões falhou. Vale o último dado gravado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The version check failed. The last saved data still applies."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A consulta de versões falhou. Vale o último dado gravado."
+          }
+        }
+      }
+    },
     "A ideia foi editada durante a geração; mantive o seu texto" : {
       "localizations" : {
         "en" : {
@@ -1071,6 +1087,54 @@
     "As mudanças são gravadas na hora. Nos campos de texto, aperte Enter para gravar." : {
 
     },
+    "As versões são conferidas a cada 6 horas com a operação ligada, ou quando você clica em Conferir de novo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions are checked every 6 hours while operations are on, or when you click Conferir de novo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As versões são conferidas a cada 6 horas com a operação ligada, ou quando você clica em Conferir de novo."
+          }
+        }
+      }
+    },
+    "Atrasado: atualize pelo app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind: update it from the app"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrasado: atualize pelo app"
+          }
+        }
+      }
+    },
+    "Atrasado: rode %@ no Terminal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind: run %@ in Terminal"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrasado: rode %@ no Terminal"
+          }
+        }
+      }
+    },
     "Atualizando a lista de modelos…" : {
 
     },
@@ -1291,6 +1355,22 @@
     },
     "Caminhos protegidos" : {
 
+    },
+    "canal estável %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stable channel %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "canal estável %@"
+          }
+        }
+      }
     },
     "Cancelar" : {
 
@@ -1606,6 +1686,22 @@
         }
       }
     },
+    "Consultando versões…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking versions…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consultando versões…"
+          }
+        }
+      }
+    },
     "Consultar limites das contas" : {
       "localizations" : {
         "en" : {
@@ -1773,6 +1869,22 @@
         }
       }
     },
+    "dado de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "data from %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dado de %@"
+          }
+        }
+      }
+    },
     "Dados atualizados" : {
 
     },
@@ -1925,6 +2037,38 @@
     "Dispatcher pula a checagem da máquina" : {
 
     },
+    "disponível %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "available %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "disponível %@"
+          }
+        }
+      }
+    },
+    "disponível: sem dado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "available: no data"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "disponível: sem dado"
+          }
+        }
+      }
+    },
     "Distribui os cards prontos para as lanes, a cada minuto. Desligado, nenhuma lane começa trabalho novo." : {
 
     },
@@ -1977,6 +2121,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ele foi enviado, ou pode ter sido, enquanto estava aberto. A mudança não foi salva."
+          }
+        }
+      }
+    },
+    "Em dia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to date"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em dia"
           }
         }
       }
@@ -2616,6 +2776,22 @@
         }
       }
     },
+    "Há versão nova" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New version available"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há versão nova"
+          }
+        }
+      }
+    },
     "Ideia" : {
       "localizations" : {
         "en" : {
@@ -2731,6 +2907,38 @@
     "Instala as outras ferramentas (gh, tmux)." : {
 
     },
+    "instalada %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "installed %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "instalada %@"
+          }
+        }
+      }
+    },
+    "instalada: sem dado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "installed: no data"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "instalada: sem dado"
+          }
+        }
+      }
+    },
     "Instalado" : {
 
     },
@@ -2739,6 +2947,22 @@
     },
     "Instalado, falta entrar" : {
 
+    },
+    "Instalador próprio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own installer"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalador próprio"
+          }
+        }
+      }
     },
     "Instalar" : {
       "localizations" : {
@@ -3504,6 +3728,22 @@
     "Não consegui abrir o Terminal. O comando é: %@" : {
 
     },
+    "Não consegui consultar todas as versões agora. Nas que falharam, vale o último dado, com a data." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I couldn't check every version right now. For the ones that failed, the last data still applies, with its date."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não consegui consultar todas as versões agora. Nas que falharam, vale o último dado, com a data."
+          }
+        }
+      }
+    },
     "Não deu certo" : {
 
     },
@@ -4070,6 +4310,22 @@
         }
       }
     },
+    "O verificador de versões não está no app ou foi recusado. Reinstale o TuttiDash." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The version checker is missing from the app or was refused. Reinstall TuttiDash."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O verificador de versões não está no app ou foi recusado. Reinstale o TuttiDash."
+          }
+        }
+      }
+    },
     "O vigia está cuidando" : {
 
     },
@@ -4221,6 +4477,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outra ideia está enviando cards ao Linear. Espere terminar."
+          }
+        }
+      }
+    },
+    "Outra origem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other source"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outra origem"
           }
         }
       }
@@ -4669,6 +4941,22 @@
     "Rótulo" : {
 
     },
+    "Sem dado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem dado"
+          }
+        }
+      }
+    },
     "sem permissão para gravar na pasta das ideias" : {
       "localizations" : {
         "en" : {
@@ -4938,6 +5226,38 @@
     },
     "Só as lanes ligadas recebem cards novos. Desligar não interrompe o card que já está rodando." : {
 
+    },
+    "Só aviso: fórmula de outro repositório do Homebrew" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice only: formula from another Homebrew repository"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só aviso: fórmula de outro repositório do Homebrew"
+          }
+        }
+      }
+    },
+    "Só aviso: instalação que o TuttiDash não reconhece" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice only: TuttiDash doesn’t recognize this installation"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só aviso: instalação que o TuttiDash não reconhece"
+          }
+        }
+      }
     },
     "Só o caminho. O token em si fica no Keychain. Vazio = só o Keychain." : {
 

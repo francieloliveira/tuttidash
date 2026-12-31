@@ -104,6 +104,9 @@ public enum CatalogoAgentes {
         /// O manifesto tem bloco `acp` válido (PRD lanes-acp): a conta pode ganhar lanes ACP.
         /// O comando fica no Python (bundle assinado); aqui só a marca para a UI.
         public var acp: Bool = false
+        /// O manifesto tem o bloco `atualizar`: a tela mostra as versões deste CLI.
+        /// A fonte de cada versão fica no Python (bundle assinado); aqui só a marca.
+        public var mostraVersao: Bool = false
 
         public struct Instalar: Equatable, Sendable {
             /// Nome na lista de ferramentas. Vazio = o rótulo do agente.
@@ -296,7 +299,8 @@ public enum CatalogoAgentes {
             revisao: revisaoDe(obj["revisao"]),
             optIn: Self.flag(obj["optIn"]),
             instalar: instalarDe(obj["instalar"]),
-            acp: acpDe(obj["acp"]))
+            acp: acpDe(obj["acp"]),
+            mostraVersao: atualizarDe(obj["atualizar"]))
     }
 
     /// Bloco `acp` válido: `comando` é lista não vazia de textos (mesmo critério do `catalogo._acp`).
@@ -304,6 +308,12 @@ public enum CatalogoAgentes {
         guard let d = v as? [String: Any], let cmd = d["comando"] as? [Any], !cmd.isEmpty else { return false }
         if let cfg = d["config"], !(cfg is [String: Any]) { return false }
         return cmd.allSatisfy { ($0 as? String).map { !$0.isEmpty } ?? false }
+    }
+
+    /// Bloco `atualizar` presente. Quem valida os campos é o `catalogo._atualizar`: bloco malformado
+    /// não gera dado, e a tela diz «Sem dado».
+    static func atualizarDe(_ v: Any?) -> Bool {
+        (v as? [String: Any]).map { !$0.isEmpty } ?? false
     }
 
     /// Bloco `instalar` do manifesto. Sem `comando`, não há botão.
