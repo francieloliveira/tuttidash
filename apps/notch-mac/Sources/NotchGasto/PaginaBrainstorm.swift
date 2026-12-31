@@ -25,7 +25,14 @@ final class SessaoBrainstorm: ObservableObject {
 
     let ideias: IdeiasSalvas
     @Published private(set) var aberta: UUID?
-    @Published var editingStory: UserStory?
+    /// O card na folha de edição e a ideia dele, que pode deixar de ser a aberta.
+    struct CardNaFolha: Identifiable {
+        let ideia: UUID
+        let story: UserStory
+        var id: UUID { story.id }
+    }
+
+    @Published private(set) var naFolha: CardNaFolha?
     /// Do app inteiro: a falta de login de qualquer ideia destaca o botão.
     @Published var precisaLogin = false
     /// O norte do último projeto conferido: por que os cards vão sair sem ele. Não trava a tela.
@@ -55,6 +62,17 @@ final class SessaoBrainstorm: ObservableObject {
             get: { [ideias] in id.flatMap(ideias.ideia)?[keyPath: campo] ?? "" },
             set: { [ideias] novo in if let id { ideias.mudar(id) { $0[keyPath: campo] = novo } } })
     }
+
+    /// Muda quando o agente troca o texto da caixa: o campo começa outro, sem o Desfazer de antes.
+    @Published private(set) var textoDoAgente = 0
+
+    func agenteTrocouOTexto(de id: UUID) { if id == aberta { textoDoAgente += 1 } }
+
+    // MARK: Folha do card
+
+    func abrirFolha(_ story: UserStory) { naFolha = aberta.map { CardNaFolha(ideia: $0, story: story) } }
+
+    func fecharFolha() { naFolha = nil }
 
     // MARK: Abrir
 
@@ -249,23 +267,33 @@ struct PaginaBrainstorm: View {
         } message: {
             Text("\(ideia.quadro.confirmacao ?? stories.count) cards ainda não enviados serão substituídos, com as edições que você fez. Os já enviados não mudam.")
         }
-        .sheet(item: $sessao.editingStory) { story in
-            let nova = !stories.contains { $0.id == story.id }
+        .sheet(item: Binding(get: { sessao.naFolha }, set: { if $0 == nil { sessao.fecharFolha() } })) { aberto in
+            let story = aberto.story
+            let nova = ideias.ideia(aberto.ideia)?.quadro.cards.contains { $0.id == story.id } != true
             EditStorySheet(story: story, lanes: lanes, criando: nova, norteAtivo: norteNaConversa, onSave: { updated in
-                if let updated, sessao.mudar({ $0.guardarCard(updated) }) != true { avisarCardJaFoi() }
-                sessao.editingStory = nil
+                if let updated { avisarSeNaoSalvou(ideias.mudar(aberto.ideia) { $0.guardarCard(updated) }) }
+                sessao.fecharFolha()
             }, onRemove: {
-                if sessao.mudar({ $0.removerCard(story.id) }) != true { avisarCardJaFoi() }
-                sessao.editingStory = nil
+                avisarSeNaoSalvou(ideias.mudar(aberto.ideia) { $0.removerCard(story.id) })
+                sessao.fecharFolha()
             })
         }
     }
 
-    /// O card foi enviado com a folha aberta: salvar criaria um segundo no Linear.
-    private func avisarCardJaFoi() {
-        CentralAvisos.compartilhada.info(
-            String(localized: "Este card já foi ao Linear"),
-            String(localized: "Ele foi enviado, ou pode ter sido, enquanto estava aberto. A mudança não foi salva."))
+    /// `false` = o card foi enviado com a folha aberta, e salvar criaria um segundo no Linear.
+    /// `nil` = a ideia dele foi apagada.
+    private func avisarSeNaoSalvou(_ salvou: Bool?) {
+        switch salvou {
+        case true?: break
+        case false?:
+            CentralAvisos.compartilhada.info(
+                String(localized: "Este card já foi ao Linear"),
+                String(localized: "Ele foi enviado, ou pode ter sido, enquanto estava aberto. A mudança não foi salva."))
+        case nil:
+            CentralAvisos.compartilhada.info(
+                String(localized: "Esta ideia não existe mais"),
+                String(localized: "A mudança não foi salva: ela foi apagada enquanto o card estava aberto."))
+        }
     }
 
     // MARK: - Ideias
@@ -652,8 +680,10 @@ struct PaginaBrainstorm: View {
     private var campoDaIdeia: some View {
         if ideias.bloqueio == nil {
             TextEditor(text: sessao.ligacao(\.ideia))
-                // Campo novo por ideia: sem isto, «Desfazer» traria o texto da outra.
-                .id(sessao.aberta)
+                .background(AvisaODesfazer(texto: sessao.ligacao(\.ideia)))
+                // Campo novo por ideia e por texto do agente: sem isto, «Desfazer» aplicaria o que
+                // foi digitado antes sobre um texto que já é outro.
+                .id([AnyHashable(sessao.aberta), AnyHashable(sessao.textoDoAgente)])
         } else {
             Color.clear
         }
@@ -1029,6 +1059,7 @@ struct PaginaBrainstorm: View {
                             i.status = base.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 ? String(localized: "Esboço da ideia")
                                 : String(localized: "Ideia acrescentada")
+                            sessao.agenteTrocouOTexto(de: id)
                         }
                     }
                 case .failure(let error):
@@ -1126,7 +1157,7 @@ struct PaginaBrainstorm: View {
     private func kanbanCard(_ story: UserStory) -> some View {
         ZStack(alignment: .topTrailing) {
             Button {
-                sessao.editingStory = story
+                sessao.abrirFolha(story)
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(story.title)
@@ -1359,13 +1390,13 @@ struct PaginaBrainstorm: View {
     }
 
     private func novaHistoria() {
-        sessao.editingStory = UserStory(
+        sessao.abrirFolha(UserStory(
             title: "",
             description: "",
             acceptanceCriteria: [],
             priority: 3, estimate: 3,
             esforco: .medio, lane: lanes.first ?? "claude",
-            approved: false)
+            approved: false))
     }
 
     private func removerMarcadas() {
@@ -1988,6 +2019,70 @@ enum AgenteBrainstorm {
                                            semLogin: semSessao(detalhe), tinhaSessao: tinhaSessao)
         case .vazio, .semRepo, .semClaude:
             return .parar
+        }
+    }
+}
+
+// MARK: - Desfazer
+
+/// Entrega ao binding o texto que Desfazer e Refazer puseram no `TextEditor` da frente.
+///
+/// O campo do AppKit só avisa o SwiftUI dessa mudança com o foco nele e a janela na frente. Com o
+/// foco em outro lugar, ⌘Z muda a caixa mesmo assim, e o texto da tela não seria o salvo.
+private struct AvisaODesfazer: NSViewRepresentable {
+    @Binding var texto: String
+
+    func makeNSView(context: Context) -> Marca { Marca() }
+
+    func updateNSView(_ marca: Marca, context: Context) {
+        marca.entregar = { if texto != $0 { texto = $0 } }
+    }
+
+    /// Fica atrás do campo, do mesmo tamanho: é como o acha entre os outros da página.
+    final class Marca: NSView {
+        var entregar: (String) -> Void = { _ in }
+        private var antes: String?
+
+        init() {
+            super.init(frame: .zero)
+            let central = NotificationCenter.default
+            for nome in [Notification.Name.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange] {
+                central.addObserver(self, selector: #selector(vaiMudar), name: nome, object: nil)
+            }
+            for nome in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                central.addObserver(self, selector: #selector(mudou), name: nome, object: nil)
+            }
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("sem storyboard") }
+
+        @objc private func vaiMudar(_ aviso: Notification) { antes = campo(de: aviso)?.string }
+
+        /// Só o que este desfazer mudou: o gerenciador é da janela inteira.
+        @objc private func mudou(_ aviso: Notification) {
+            defer { antes = nil }
+            guard let antes, let agora = campo(de: aviso)?.string, agora != antes else { return }
+            entregar(agora)
+        }
+
+        private func campo(de aviso: Notification) -> NSTextView? {
+            guard let gerente = aviso.object as? UndoManager, gerente === undoManager else { return nil }
+            let meu = convert(bounds, to: nil)
+            func achar(_ v: NSView) -> NSTextView? {
+                if let t = v as? NSTextView, !t.isFieldEditor {
+                    let moldura: NSView = t.enclosingScrollView ?? t
+                    return moldura.convert(moldura.bounds, to: nil).intersects(meu) ? t : nil
+                }
+                for s in v.subviews { if let t = achar(s) { return t } }
+                return nil
+            }
+            var acima = superview
+            while let v = acima {
+                if let t = achar(v) { return t }
+                acima = v.superview
+            }
+            return nil
         }
     }
 }

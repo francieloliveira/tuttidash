@@ -625,6 +625,22 @@
         }
       }
     },
+    "A mudança não foi salva: ela foi apagada enquanto o card estava aberto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The change was not saved: it was deleted while the card was open."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mudança não foi salva: ela foi apagada enquanto o card estava aberto."
+          }
+        }
+      }
+    },
     "A OPENAI_API_KEY foi recusada. Confira a chave e reabra os Ajustes." : {
 
     },
@@ -2255,6 +2271,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estas tarefas rodam sozinhas de tempos em tempos. Instale só as que você usa; dá para mudar depois."
+          }
+        }
+      }
+    },
+    "Esta ideia não existe mais" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This idea no longer exists"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ideia não existe mais"
           }
         }
       }

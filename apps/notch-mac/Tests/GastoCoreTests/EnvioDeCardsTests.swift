@@ -188,7 +188,7 @@ final class EnvioDeCardsTests: XCTestCase {
             XCTAssertEqual(motivo, certo)
         }
         for duvidoso in ["timed out", "Linear: rede indisponível", "Linear HTTP 500: HTTP 500",
-                         "Linear HTTP 503: x", "Linear: erro", "Linear: resposta inválida",
+                         "Linear HTTP 503: x", "Linear HTTP 408: HTTP 408", "Linear: erro", "Linear: resposta inválida",
                          "Linear: resposta sem data", "proxy do Linear respondeu mal",
                          "resposta do proxy sem data", "falha no proxy", "", "qualquer outra coisa",
                          "Traceback… Linear HTTP 400: x", "Linear HTTP 4: x"] {
@@ -279,6 +279,31 @@ final class EnvioDeCardsTests: XCTestCase {
         // Card novo e card ainda no quadro continuam salvando.
         XCTAssertEqual(ideias.mudar(id) { $0.guardarCard(IdeiasSalvasTests.card(209, "novo")) }, true)
         XCTAssertEqual(ideias.ideia(id)?.quadro.cards.map(\.title), ["novo", "card 202", "card 203"])
+    }
+
+    /// A folha guarda o id da ideia em que abriu: outra aberta depois não recebe o card.
+    func testFolhaDoCardMexeNaIdeiaEmQueAbriu() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let a = try comTresCards(ideias)
+        var naFolha = try XCTUnwrap(ideias.ideia(a)?.quadro.cards[0])
+        naFolha.title = "editado na folha"
+        let outra = try XCTUnwrap(ideias.nova(contexto: .projeto("p-feira"), repositorio: ""))
+        ideias.mudar(outra) { $0.ideia = "outra ideia" }
+        let antes = ideias.ideia(outra)
+        XCTAssertEqual(ideias.mudar(a) { $0.guardarCard(naFolha) }, true)
+        XCTAssertEqual(ideias.mudar(a) { $0.removerCard(self.ids[1]) }, true)
+        XCTAssertEqual(ideias.mudar(a) { $0.guardarCard(IdeiasSalvasTests.card(209, "novo")) }, true)
+        XCTAssertEqual(ideias.ideia(a)?.quadro.cards.map(\.title), ["novo", "editado na folha", "card 203"])
+        XCTAssertEqual(ideias.ideia(outra), antes)
+
+        try ideias.apagar(a)
+        XCTAssertNil(ideias.mudar(a) { $0.guardarCard(naFolha) })
+        XCTAssertNil(ideias.mudar(a) { $0.removerCard(naFolha.id) })
+        ideias.salvarTudo()
+        XCTAssertNil(ideias.ideia(a))
+        XCTAssertNil(b.bytes(a), "apagada não volta ao disco")
+        XCTAssertEqual(ideias.ideia(outra)?.quadro.cards, [])
     }
 
     func testTravasComIncerto() {

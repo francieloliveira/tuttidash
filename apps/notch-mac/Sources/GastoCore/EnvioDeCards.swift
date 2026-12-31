@@ -39,7 +39,7 @@ public enum ResultadoEnvio: Equatable, Sendable {
     public static func de(erro: String) -> ResultadoEnvio {
         let provado = erro == "proxy do Linear indisponível"
             || erro.hasPrefix("Linear: operação negada")
-            || erro.range(of: #"^Linear HTTP 4[0-9]{2}:"#, options: .regularExpression) != nil
+            || erro.range(of: #"^Linear HTTP (?!408)4[0-9]{2}:"#, options: .regularExpression) != nil
         return provado ? .naoCriado(erro) : .incerto(erro)
     }
 }
