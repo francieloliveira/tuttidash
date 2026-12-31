@@ -681,4 +681,154 @@ final class IdeiasSalvasTests: XCTestCase {
         XCTAssertFalse(texto.lowercased().contains("sess"))
         XCTAssertNil(SessoesAgente().ler(ideia: id, papel: .conversa, pasta: "/r/horta"))
     }
+
+    // MARK: - Contexto e troca
+
+    private let app = RepositorioCadastro(slug: "app", repo: "/r/horta-app")
+    private let site = RepositorioCadastro(slug: "site", repo: "/r/horta-site")
+    private var horta: ProjetoCadastro {
+        var p = ProjetoCadastro(projetoID: "p-horta", nome: "Horta", ativo: true, repo: "/r/horta")
+        p.repos = [app, site]
+        return p
+    }
+    private let feira = ProjetoCadastro(projetoID: "p-feira", nome: "Feira", ativo: true, padrao: true, repo: "/r/feira")
+
+    func testTrocarEVoltarNaoPerdeNada() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let a = try XCTUnwrap(ideias.abrir(projeto: "p-horta"))
+        let modelo = Self.completa()
+        ideias.mudar(a) {
+            $0.mensagens = modelo.mensagens
+            $0.ideia = modelo.ideia
+            $0.quadro.cards = modelo.quadro.cards
+            $0.rascunho = "digitado e não enviado"
+        }
+        let antes = ideias.ideia(a)
+        let outra = try XCTUnwrap(ideias.nova(contexto: .projeto("p-horta"), repositorio: ""))
+        XCTAssertNotEqual(outra, a)
+        let daFeira = try XCTUnwrap(ideias.abrir(projeto: "p-feira"))
+        ideias.mudar(daFeira) { $0.ideia = "barraca" }
+        XCTAssertEqual(ideias.abrir(projeto: "p-horta"), a)
+        XCTAssertEqual(ideias.ideia(a), antes)
+    }
+
+    func testAbrirProjetoTrazAUltimaIdeia() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let velha = try escrita(ideias, "velha")
+        b.agora = b.agora.addingTimeInterval(60)
+        let recente = try escrita(ideias, "recente")
+        XCTAssertEqual(ideias.lista(projeto: "p-horta"), [recente, velha])
+        XCTAssertEqual(ideias.abrir(projeto: "p-horta"), recente)
+        b.agora = b.agora.addingTimeInterval(60)
+        ideias.mudar(velha) { $0.ideia = "mexida agora" }
+        XCTAssertEqual(ideias.abrir(projeto: "p-horta"), velha)
+
+        let vazia = try XCTUnwrap(ideias.abrir(projeto: "p-feira"))
+        XCTAssertEqual(ideias.ideia(vazia)?.emBranco, true)
+        XCTAssertEqual(ideias.ideia(vazia)?.contexto, .projeto("p-feira"))
+        XCTAssertEqual(ideias.abrir(projeto: "p-feira"), vazia, "abrir de novo não cria outra")
+        XCTAssertNil(ideias.abrir(projeto: ""))
+    }
+
+    func testProjetoForaDoCadastroNaoViraPrincipal() throws {
+        XCTAssertEqual(ContextoBrainstorm.resolver(.projeto("p-antigo"), repositorio: "", em: [horta, feira]),
+                       .foraDoCadastro)
+        XCTAssertEqual(ContextoBrainstorm.resolver(.semProjeto, repositorio: "", em: [horta, feira]), .semProjeto)
+        XCTAssertEqual(ContextoBrainstorm.resolver(.projeto("p-horta"), repositorio: "", em: [horta, feira]),
+                       .pronto(ContextoBrainstorm(projeto: horta)))
+        var parado = horta
+        parado.ativo = false
+        XCTAssertEqual(ContextoBrainstorm.resolver(.projeto("p-horta"), repositorio: "", em: [parado]),
+                       .pronto(ContextoBrainstorm(projeto: parado)), "parado continua no cadastro")
+
+        // No assistente do norte: a ideia só vai para o projeto dela.
+        var i = Self.completa(1, projeto: "p-antigo")
+        i.ideia = "  um painel \n"
+        XCTAssertEqual(ContextoBrainstorm.ideia(i, para: feira), "")
+        XCTAssertEqual(ContextoBrainstorm.ideia(i, para: horta), "")
+        i.contexto = .semProjeto
+        XCTAssertEqual(ContextoBrainstorm.ideia(i, para: feira), "")
+        i.contexto = .projeto("p-horta")
+        XCTAssertEqual(ContextoBrainstorm.ideia(i, para: horta), "um painel")
+        XCTAssertEqual(ContextoBrainstorm.ideia(i, para: feira), "")
+
+        // A ideia continua à vista, em «Fora do cadastro».
+        let b = try Bancada()
+        try b.plantar(Self.completa(1, projeto: "p-antigo"))
+        let ideias = b.abrir()
+        XCTAssertEqual(ideias.foraDoCadastro([horta, feira]), [Self.uuid(1)])
+        XCTAssertEqual(ideias.lista(projeto: "p-feira"), [])
+    }
+
+    func testRepositorioAusenteNaoViraPrincipal() {
+        XCTAssertEqual(ContextoBrainstorm.resolver(.projeto("p-horta"), repositorio: "app", em: [horta]),
+                       .pronto(ContextoBrainstorm(projeto: horta, repositorio: app)))
+        var semApp = horta
+        semApp.repos = [site]
+        XCTAssertEqual(ContextoBrainstorm.resolver(.projeto("p-horta"), repositorio: "app", em: [semApp]),
+                       .semRepositorio("app"))
+        semApp.repos = []
+        XCTAssertEqual(ContextoBrainstorm.resolver(.projeto("p-horta"), repositorio: "app", em: [semApp]),
+                       .semRepositorio("app"))
+    }
+
+    func testSemProjetoContinuaVisivelDepoisDoCadastro() throws {
+        let b = try Bancada()
+        var primeira: IdeiasSalvas? = b.abrir()
+        let id = try XCTUnwrap(primeira?.abrirInicial(escolhido: "", repositorio: "", projetos: []))
+        primeira?.mudar(id) { $0.ideia = "escrita antes do cadastro" }
+        primeira?.salvarTudo()
+        let bytes = b.bytes(id)
+        primeira = nil
+
+        let ideias = b.abrir()
+        let aberta = try XCTUnwrap(ideias.abrirInicial(escolhido: "", repositorio: "", projetos: [horta, feira]))
+        XCTAssertNotEqual(aberta, id)
+        XCTAssertEqual(ideias.ideia(aberta)?.contexto, .projeto("p-feira"))
+        XCTAssertEqual(ideias.semProjeto, [id])
+        XCTAssertFalse(ideias.adotarPrincipal(id, projetos: [horta, feira]))
+        XCTAssertEqual(ideias.ideia(id)?.contexto, .semProjeto)
+        XCTAssertEqual(ideias.ideia(id)?.ideia, "escrita antes do cadastro")
+        XCTAssertEqual(b.bytes(id), bytes)
+    }
+
+    func testAbrirInicialVaiAoUltimoProjetoEscolhido() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let id = try XCTUnwrap(ideias.abrirInicial(escolhido: "p-horta", repositorio: "app", projetos: [horta, feira]))
+        XCTAssertEqual(ideias.ideia(id)?.contexto, .projeto("p-horta"))
+        XCTAssertEqual(ideias.ideia(id)?.repositorio, "app", "a escolha da versão anterior do app vale")
+        let outra = try XCTUnwrap(ideias.abrirInicial(escolhido: "p-antigo", repositorio: "app", projetos: [horta, feira]))
+        XCTAssertEqual(ideias.ideia(outra)?.contexto, .projeto("p-feira"))
+        XCTAssertEqual(ideias.ideia(outra)?.repositorio, "", "o repositório era de outro projeto")
+        XCTAssertEqual(b.foto(), [:])
+    }
+
+    func testEmBrancoAdotaOPrincipal() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let id = try XCTUnwrap(ideias.nova(contexto: .semProjeto, repositorio: ""))
+        XCTAssertFalse(ideias.adotarPrincipal(id, projetos: []))
+        XCTAssertTrue(ideias.adotarPrincipal(id, projetos: [horta, feira]))
+        XCTAssertEqual(ideias.ideia(id)?.contexto, .projeto("p-feira"))
+        XCTAssertFalse(ideias.adotarPrincipal(id, projetos: [horta]), "já tem projeto")
+        XCTAssertEqual(b.foto(), [:])
+        XCTAssertTrue(b.agendados.isEmpty, "adotar não grava")
+    }
+
+    func testNovaIdeiaNasceNoProjetoCerto() {
+        func novo(_ aberta: ContextoSalvo?, _ projetos: [ProjetoCadastro]) -> ContextoSalvo {
+            ContextoBrainstorm.daNovaIdeia(aberta: aberta, em: projetos)
+        }
+        XCTAssertEqual(novo(.projeto("p-horta"), [horta, feira]), .projeto("p-horta"))
+        XCTAssertEqual(novo(.projeto("p-antigo"), [horta, feira]), .projeto("p-feira"))
+        XCTAssertEqual(novo(.semProjeto, [horta, feira]), .projeto("p-feira"))
+        XCTAssertEqual(novo(nil, [horta, feira]), .projeto("p-feira"))
+        var parado = horta
+        parado.ativo = false
+        XCTAssertEqual(novo(.semProjeto, [parado]), .semProjeto)
+        XCTAssertEqual(novo(.projeto("p-antigo"), []), .semProjeto)
+    }
 }

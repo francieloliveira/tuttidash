@@ -134,6 +134,42 @@ public final class IdeiasSalvas {
 
     public func lista(projeto: String) -> [UUID] { lista { $0 == .projeto(projeto) } }
 
+    public var semProjeto: [UUID] { lista { $0 == .semProjeto } }
+
+    /// Ideias de projeto que saiu do cadastro.
+    public func foraDoCadastro(_ projetos: [ProjetoCadastro]) -> [UUID] {
+        lista { ContextoBrainstorm.resolver($0, repositorio: "", em: projetos) == .foraDoCadastro }
+    }
+
+    // MARK: Abrir
+
+    /// A ideia mais recente do projeto; sem nenhuma, uma em branco. Não grava.
+    public func abrir(projeto: String) -> UUID? {
+        lista(projeto: projeto).first ?? nova(contexto: .projeto(projeto), repositorio: "")
+    }
+
+    /// A ideia da primeira tela: a última do projeto escolhido antes, senão do principal.
+    /// Sem projeto que valha, a última sem projeto. Repetir devolve a mesma e não grava.
+    public func abrirInicial(escolhido: String, repositorio: String, projetos: [ProjetoCadastro]) -> UUID? {
+        guard let projeto = ProjetosConfig.contexto(projetos, escolhido: escolhido) else {
+            return semProjeto.first ?? nova(contexto: .semProjeto, repositorio: "")
+        }
+        let id = projeto.projetoID
+        return lista(projeto: id).first
+            ?? nova(contexto: .projeto(id), repositorio: id == escolhido ? repositorio : "")
+    }
+
+    /// Só a ideia em branco e sem projeto passa ao principal, e só na memória.
+    @discardableResult
+    public func adotarPrincipal(_ id: UUID, projetos: [ProjetoCadastro]) -> Bool {
+        guard bloqueio == nil, var i = ideias[id], i.contexto == .semProjeto, emBrancoSemArquivo(i),
+              let principal = ProjetosConfig.padrao(projetos) else { return false }
+        aoMudar()
+        i.contexto = .projeto(principal.projetoID)
+        ideias[id] = i
+        return true
+    }
+
     // MARK: Mudar
 
     /// Ideia nova, só na memória até ter conteúdo. Já havendo uma em branco no mesmo contexto,
