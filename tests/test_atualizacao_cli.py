@@ -175,5 +175,80 @@ class OrigemTest(Arvore):
         self.assertEqual(self.ler("codex", caminho), ("npm", None, ""))
 
 
+class ComparacaoTest(unittest.TestCase):
+    def setUp(self):
+        self.blocos = {n: d["atualizar"] for n, d in C.ler_diretorio(AGENTS_D).items()}
+
+    def test_ordem_das_versoes(self):
+        ordem = ["0.3.0-rc.5", "0.4.0-rc.2", "0.4.0-rc.10", "0.4.0", "2.9.0", "2.10.0"]
+        self.assertEqual(sorted(reversed(ordem), key=V.chave_versao), ordem)
+        self.assertEqual(len({V.chave_versao(v) for v in ordem}), len(ordem))
+
+    def test_formato_recusado(self):
+        for texto in ("latest", "1.2", "v1.2.3", "1.2.3-alpha.1", "1.2.3-rc", "1.2.3.4", "1.2.3\n", " 1.2.3",
+                      "<html>1.2.3</html>", "", "١.٢.٣", "1" * 5000 + ".0.0", None, 123):
+            with self.subTest(texto=str(texto)[:20]):
+                self.assertIsNone(V.chave_versao(texto))
+                self.assertEqual(V.situacao("homebrew", "1.2.3", texto), "sem_dado")
+                self.assertEqual(V.situacao("homebrew", texto, "1.2.3"), "sem_dado")
+
+    def test_situacao_por_origem(self):
+        for origem, instalada, disponivel, esperada in (
+                ("homebrew", "2.0.29", "2.5.1", "ha_versao_nova"),
+                ("npm", "0.180.0", "0.181.0", "ha_versao_nova"),
+                ("grok", "1.0.121", "1.0.122", "atrasado"),
+                ("app", "0.3.0-rc.5", "0.4.0-rc.2", "atrasado"),
+                ("claude", "2.1.351", "2.1.352", "atrasado"),
+                ("claude", "2.1.358", "2.1.352", "em_dia"),
+                ("npm", "0.180.0", "0.180.0", "em_dia"),
+                ("outra", None, None, "so_aviso"),
+                ("outra", "1.0.0", "2.0.0", "so_aviso"),
+                ("desconhecida", "1.0.0", "2.0.0", "sem_dado")):
+            with self.subTest(origem=origem, instalada=instalada):
+                self.assertEqual(V.situacao(origem, instalada, disponivel), esperada)
+
+    def test_endereco_de_cada_origem(self):
+        def endereco(origem, agente, maquina="arm64"):
+            return V.endereco(origem, self.blocos[agente], maquina)
+        self.assertEqual(endereco("homebrew", "opencode"), "https://formulae.brew.sh/api/formula/opencode.json")
+        self.assertEqual(endereco("npm", "codex"), "https://registry.npmjs.org/@openai/codex/latest")
+        self.assertEqual(endereco("claude", "claude"), "https://downloads.claude.ai/claude-code-releases/stable")
+        self.assertEqual(endereco("grok", "grok"), "https://x.ai/cli/stable")
+        self.assertEqual(endereco("app", "deepseek"),
+                         "https://download.deepseek.com/dsh-desk/feeds/mac-arm64/stable-mac.yml")
+        self.assertIsNone(endereco("app", "deepseek", maquina="x86_64"), "o endereço é só do Apple silicon")
+        self.assertIsNotNone(endereco("claude", "claude", maquina="x86_64"))
+        self.assertIsNone(endereco("outra", "opencode"))
+        # Origem sem a fonte dela no manifesto não cai em outra fonte.
+        self.assertIsNone(endereco("homebrew", "codex"))
+        self.assertIsNone(endereco("npm", "opencode"))
+        self.assertIsNone(endereco("app", "opencode"))
+
+    def test_extrair_de_cada_fonte(self):
+        def extrair(origem, agente, corpo):
+            return V.extrair(origem, self.blocos[agente], corpo)
+        self.assertEqual(extrair("homebrew", "opencode", b'{"versions": {"stable": "2.5.1", "head": null}}'), "2.5.1")
+        self.assertEqual(extrair("npm", "codex", b'{"name": "@openai/codex", "version": "0.180.0"}'), "0.180.0")
+        self.assertEqual(extrair("claude", "claude", b"2.1.352\n"), "2.1.352")
+        self.assertEqual(extrair("grok", "grok", b"1.0.122"), "1.0.122")
+        yml = b"version: 0.4.0-rc.2\nfiles:\n  - url: x.zip\n    version: 9.9.9\npath: x.zip\n"
+        self.assertEqual(extrair("app", "deepseek", yml), "0.4.0-rc.2")
+        self.assertEqual(extrair("app", "deepseek", b"path: x\r\nversion: '0.4.0'\r\n"), "0.4.0")
+
+    def test_extrair_recusa_o_que_nao_entende(self):
+        for origem, agente, corpo in (
+                ("homebrew", "opencode", b"<html></html>"), ("homebrew", "opencode", b"{}"),
+                ("homebrew", "opencode", b'{"versions": "2.5.1"}'), ("homebrew", "opencode", b'{"version": "2.5.1"}'),
+                ("homebrew", "opencode", b"[" * 5000),
+                ("npm", "codex", b'{"version": ["0.1.0"]}'), ("npm", "codex", b"[]"),
+                ("claude", "claude", b"latest"), ("claude", "claude", b"<html>2.1.352</html>"),
+                ("claude", "claude", b"\xff\xfe2.1.352"), ("claude", "claude", b""),
+                ("app", "deepseek", b"  version: 0.4.0\n"), ("app", "deepseek", b"0.4.0"),
+                ("app", "deepseek", b"version: 0.4.0\nversion: 0.5.0\n"),
+                ("outra", "opencode", b"1.2.3")):
+            with self.subTest(origem=origem, corpo=corpo[:30]):
+                self.assertIsNone(V.extrair(origem, self.blocos[agente], corpo))
+
+
 if __name__ == "__main__":
     unittest.main()

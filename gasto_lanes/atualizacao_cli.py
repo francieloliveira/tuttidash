@@ -1,4 +1,4 @@
-"""Versões dos CLIs das lanes: de onde cada um veio e qual versão está instalada.
+"""Versões dos CLIs das lanes: de onde cada um veio, qual está instalada e qual está disponível.
 
 Nenhum CLI é executado, nem com `--version`: abrir alguns deles dispara a atualização
 própria. A versão instalada sai do disco (nome da pasta, recibo ou `Info.plist`).
@@ -23,7 +23,8 @@ PREFIXOS = (Path("/opt/homebrew"), Path("/usr/local"))
 DSH_BIN = Path("/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin")
 TETO_ARQUIVO = 1 << 20
 
-_VERSAO = re.compile(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(?:-rc\.[0-9]{1,9})?\Z")
+_VERSAO = re.compile(r"([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(?:-rc\.([0-9]{1,9}))?\Z")
+_VERSAO_YML = re.compile(r"^version:[ \t]*(['\"]?)([^\s'\"]+)\1[ \t]*\r?$", re.M)
 _ARQUIVO_GROK = re.compile(r"grok-([0-9.]+(?:-rc\.[0-9]+)?)-")
 
 
@@ -143,3 +144,58 @@ def ler_instalada(real: Path, bloco: dict, casa: Path, prefixos=PREFIXOS) -> Ins
     if app is not None and oficial:
         return Instalada("app", _versao_do_app(app))
     return Instalada("outra", None, "origem")
+
+
+# --- Versão disponível ---------------------------------------------------------------
+def chave_versao(texto) -> Optional[tuple]:
+    """Chave de ordenação de `n.n.n` ou `n.n.n-rc.N`. None = outro formato, que não se compara."""
+    m = _VERSAO.match(texto) if isinstance(texto, str) else None
+    if not m:
+        return None
+    a, b, c, rc = m.groups()
+    # A versão final vem depois de todas as candidatas dela.
+    return (int(a), int(b), int(c), 1, 0) if rc is None else (int(a), int(b), int(c), 0, int(rc))
+
+
+def endereco(origem: str, bloco: dict, maquina: str) -> Optional[str]:
+    """De onde ler a versão disponível. None = esta origem não tem fonte neste Mac."""
+    if origem == "homebrew" and bloco["formula"]:
+        return f"https://formulae.brew.sh/api/formula/{bloco['formula']}.json"
+    if origem == "npm" and bloco["npm"]:
+        return f"https://registry.npmjs.org/{bloco['npm']}/latest"
+    oficial = bloco["oficial"]
+    if origem in ("claude", "grok", "app") and oficial and oficial["maquina"] in ("", maquina):
+        return oficial["url"]
+    return None
+
+
+def extrair(origem: str, bloco: dict, corpo: bytes) -> Optional[str]:
+    """Versão dentro da resposta da fonte. None = resposta fora do formato."""
+    if origem == "homebrew":
+        versoes = _objeto(corpo).get("versions")
+        return _versao(versoes.get("stable")) if isinstance(versoes, dict) else None
+    if origem == "npm":
+        return _versao(_objeto(corpo).get("version"))
+    if origem not in ("claude", "grok", "app") or not bloco["oficial"]:
+        return None
+    try:
+        texto = corpo.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if bloco["oficial"]["formato"] == "texto":
+        return _versao(texto.strip())
+    achadas = _VERSAO_YML.findall(texto)
+    return _versao(achadas[0][1]) if len(achadas) == 1 else None
+
+
+def situacao(origem: str, instalada: Optional[str], disponivel: Optional[str]) -> str:
+    """em_dia, ha_versao_nova, atrasado, so_aviso ou sem_dado."""
+    if origem == "outra":
+        return "so_aviso"
+    tem, ha = chave_versao(instalada), chave_versao(disponivel)
+    if origem not in ("claude", "grok", "homebrew", "npm", "app") or tem is None or ha is None:
+        return "sem_dado"
+    if tem >= ha:
+        return "em_dia"
+    # Homebrew e npm não se atualizam sozinhos; os outros sim, e atraso neles é sinal de problema.
+    return "ha_versao_nova" if origem in ("homebrew", "npm") else "atrasado"
