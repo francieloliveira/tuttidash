@@ -43,6 +43,7 @@ O `tools/install.sh` ainda espelha a pasta, mas esse espelho não manda no CLI.
 | `uso` | sim | `{ tipo, fonte, credencial }`. `tipo` é a chave que o `ColetorUso` usa para achar o código de medição (duas lanes podem medir a mesma conta — `opencode` e `opencode-go`). `fonte` e `credencial` são texto de apoio. |
 | `label_linear` | não | UUID do label da lane no Linear. `null` = ainda sem label. |
 | `instalar` | não | `{ comando, entrar, dica_entrar, docs, nome? }`. O app mostra o agente em Ajustes › Geral › Ferramentas com os botões Instalar e Entrar, que abrem o Terminal com estes comandos (a pessoa vê e confirma antes de rodar). Use só o comando da documentação oficial em `docs`. Sem `comando` = sem botão. |
+| `atualizar` | não | `{ formula, npm, oficial: { url, formato, maquina } }`, um ou mais. De onde o app lê a versão disponível do CLI: fórmula do `homebrew/core`, pacote do npm ou endereço do fornecedor (`https`, só nos hosts de `HOSTS_OFICIAIS` em `catalogo.py`). `formato` é `texto` (o corpo é a versão) ou `yml` (linha `version:`); `maquina` limita a um processador. A origem instalada precisa bater com um dos campos; senão a tela diz "Só aviso". Nada é instalado por aqui. Ausente ou malformado = sem versão. |
 | `nota` | recomendado | Por que a lane é do jeito que é (ZDR, promoção, IDs que quebram a lane…). O que era comentário no código vive aqui agora. |
 
 ## O que continua sendo código (e por quê)

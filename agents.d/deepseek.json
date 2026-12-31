@@ -20,6 +20,7 @@
   "alto": {"id": "deepseek-v4-pro", "flags": []}
   },
 "instalar": {"comando": "npm install -g @deepseek-ai/dsh", "entrar": "open -a 'DeepSeek Harness'", "dica_entrar": "Entre pela janela do app DeepSeek Harness; o CLI usa a mesma conta em ~/.dsh.", "docs": "https://github.com/deepseek-ai/deepseek-harness"},
+"atualizar": {"oficial": {"url": "https://download.deepseek.com/dsh-desk/feeds/mac-arm64/stable-mac.yml", "formato": "yml", "maquina": "arm64"}},
 "uso": {
   "tipo": "deepseek",
   "fonte": "",
