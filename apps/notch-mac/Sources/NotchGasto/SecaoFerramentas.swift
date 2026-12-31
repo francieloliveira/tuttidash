@@ -28,7 +28,7 @@ final class EstadoFerramentas: ObservableObject {
              VersoesCLI.ler(pasta: FileManager.default.homeDirectoryForCurrentUser
                  .appendingPathComponent(Legado.estadoLanes))
          },
-         consulta: ConsultaVersoesCLI = ConsultaVersoesCLI()) {
+         consulta: ConsultaVersoesCLI = .doApp) {
         self.ferramentas = ferramentas
         self.conferirNoMac = conferir
         self.lerVersoes = versoes
