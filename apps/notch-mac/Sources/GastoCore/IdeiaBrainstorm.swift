@@ -72,6 +72,10 @@ public struct IdeiaBrainstorm: Equatable {
     public var rascunho = ""
     /// Último resultado desta ideia. `nil` = parada.
     public var status: String?
+    /// O agente está montando o resumo.
+    public var reescrevendo = false
+    /// A pergunta cuja resposta está a caminho neste processo.
+    private var perguntaNoAr: UUID?
 
     public init(id: UUID, contexto: ContextoSalvo, repositorio: String, criadaEm: Date) {
         self.id = id
@@ -117,6 +121,80 @@ public struct IdeiaBrainstorm: Equatable {
     }
 }
 
+// MARK: - Respostas do agente
+
+extension IdeiaBrainstorm {
+    public var respondendo: Bool { perguntaNoAr != nil }
+
+    /// A pergunta espera uma resposta que ninguém está buscando: o app fechou no meio.
+    public func semResposta(_ m: ChatMessage) -> Bool { m.aguardando && m.id != perguntaNoAr }
+
+    /// Só a última pergunta: reenviar uma antiga poria a resposta fora do lugar.
+    public func podeReenviar(_ m: ChatMessage) -> Bool {
+        semResposta(m) && !respondendo && mensagens.last { !$0.isAgent }?.id == m.id
+    }
+
+    /// Uma pergunta por ideia. Devolve o número dela, que a resposta traz de volta.
+    public mutating func perguntar(_ texto: String, original: String?) -> UUID? {
+        guard !respondendo, !CardBrainstorm.vazio(texto) else { return nil }
+        let m = ChatMessage(isAgent: false, text: texto, original: original, aguardando: true)
+        mensagens.append(m)
+        perguntaNoAr = m.id
+        return m.id
+    }
+
+    /// Põe de novo no ar a pergunta interrompida, sem repetir a mensagem.
+    public mutating func reperguntar(_ mensagem: UUID) -> Bool {
+        guard let m = mensagens.first(where: { $0.id == mensagem }), podeReenviar(m) else { return false }
+        perguntaNoAr = mensagem
+        return true
+    }
+
+    public mutating func responder(_ mensagem: UUID, texto: String, itens: [String]) {
+        guard perguntaNoAr == mensagem else { return }
+        perguntaNoAr = nil
+        if let n = mensagens.firstIndex(where: { $0.id == mensagem }) { mensagens[n].aguardando = false }
+        mensagens.append(ChatMessage(isAgent: true, text: texto, itens: itens))
+    }
+
+    public enum DesfechoResumo: Equatable, Sendable { case trocada, editadaNoMeio, vazia }
+
+    /// O resumo só é trocado se ainda é o `base` do pedido. `ate`: mensagens que entraram nele.
+    @discardableResult
+    public mutating func receberIdeia(_ texto: String, base: String, ate: Int, itens: [String]) -> DesfechoResumo {
+        reescrevendo = false
+        let limpo = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !limpo.isEmpty else { return .vazia }
+        guard ideia == base else { return .editadaNoMeio }
+        ideia = limpo
+        mensagensNaIdeia = max(mensagensNaIdeia, ate)
+        itensNaIdeia.formUnion(itens)
+        return .trocada
+    }
+
+    public mutating func pedirGeracao(confirmado: Bool = false) -> Int? {
+        quadro.pedirGeracao(confirmado: confirmado)
+    }
+
+    /// `resumo`: o texto que foi no pedido, não o que está na caixa agora.
+    public mutating func receberCards(_ pedido: Int, _ cards: [UserStory]?,
+                                      resumo: String) -> QuadroBrainstorm<UserStory>.Desfecho {
+        let desfecho = quadro.receber(pedido, cards)
+        if case .substituidos = desfecho { resumoDosCards = resumo }
+        return desfecho
+    }
+
+    /// Os cards são do repositório anterior: saem, e a geração em curso deixa de valer.
+    public mutating func trocarRepositorio(_ slug: String) -> Bool {
+        guard slug != repositorio else { return false }
+        repositorio = slug
+        quadro.invalidarGeracao()
+        quadro.cards = []
+        resumoDosCards = ""
+        return true
+    }
+}
+
 // MARK: - Mensagem
 
 public struct ChatMessage: Identifiable, Equatable {
@@ -148,6 +226,11 @@ public struct ChatMessage: Identifiable, Equatable {
 
     /// O que entra na conversa enviada ao agente.
     public var paraAgente: String { original ?? text }
+
+    /// O que o agente recebe quando esta é a pergunta. Botão pronto manda o pedido inteiro.
+    public var pedidoAoAgente: String {
+        LenteBrainstorm.todas.first { $0.rotulo == original }?.pedido ?? paraAgente
+    }
 }
 
 // MARK: - Card

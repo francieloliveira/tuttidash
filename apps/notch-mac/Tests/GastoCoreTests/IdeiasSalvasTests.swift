@@ -513,4 +513,172 @@ final class IdeiasSalvasTests: XCTestCase {
         XCTAssertEqual(ideias.lista(projeto: "p-horta").count, 200)
         print("ABERTURA 200 ideias de \(tamanho) bytes: \(tempo)")
     }
+
+    // MARK: - Resposta na ideia certa
+
+    func testRespostaAtrasadaEntraNaIdeiaDeOrigem() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let origem = try escrita(ideias, "origem"), outra = try escrita(ideias, "outra")
+        let pergunta = try XCTUnwrap(ideias.mudar(origem) { $0.perguntar("cabe?", original: nil) } ?? nil)
+        XCTAssertNil(ideias.mudar(origem) { $0.perguntar("e agora?", original: nil) } ?? nil, "uma por ideia")
+        ideias.salvarTudo()
+        let bytesDaOutra = b.bytes(outra)
+        XCTAssertNotNil(ideias.mudar(outra) { $0.perguntar("ao mesmo tempo", original: nil) } ?? nil)
+        ideias.mudar(origem) { $0.responder(pergunta, texto: "cabe", itens: ["às 8h"]) }
+        try ideias.salvarAgora(origem)
+
+        let i = try XCTUnwrap(ideias.ideia(origem))
+        XCTAssertEqual(i.mensagens.map(\.text), ["cabe?", "cabe"])
+        XCTAssertEqual(i.mensagens.map(\.aguardando), [false, false])
+        XCTAssertEqual(i.mensagens[1].itens, ["às 8h"])
+        XCTAssertFalse(i.respondendo)
+        XCTAssertEqual(b.bytes(outra), bytesDaOutra)
+        XCTAssertEqual(ideias.ideia(outra)?.respondendo, true)
+        // A mesma resposta de novo não entra duas vezes.
+        ideias.mudar(origem) { $0.responder(pergunta, texto: "cabe", itens: []) }
+        XCTAssertEqual(ideias.ideia(origem)?.mensagens.count, 2)
+    }
+
+    func testResumoAtrasadoSoTrocaOQueNaoMudou() throws {
+        var i = Self.completa()
+        i.reescrevendo = true
+        XCTAssertEqual(i.receberIdeia(" novo \n", base: i.ideia, ate: 3, itens: ["às 18h"]), .trocada)
+        XCTAssertFalse(i.reescrevendo)
+        XCTAssertEqual(i.ideia, "novo")
+        XCTAssertEqual(i.mensagensNaIdeia, 3)
+        XCTAssertEqual(i.itensNaIdeia, ["às 8h", "às 18h"])
+        XCTAssertEqual(i.receberIdeia("tarde", base: "o de antes", ate: 9, itens: ["x"]), .editadaNoMeio)
+        XCTAssertEqual(i.receberIdeia(" ", base: "novo", ate: 9, itens: ["x"]), .vazia)
+        XCTAssertEqual(i.ideia, "novo")
+        XCTAssertEqual(i.mensagensNaIdeia, 3)
+    }
+
+    func testCardsAtrasadosEntramNaOrigem() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let a = try escrita(ideias, "resumo A"), c = try escrita(ideias, "resumo C")
+        let pedidoA = try XCTUnwrap(ideias.mudar(a) { $0.pedirGeracao() } ?? nil)
+        let pedidoC = try XCTUnwrap(ideias.mudar(c) { $0.pedirGeracao() } ?? nil)
+        ideias.mudar(a) { $0.ideia = "resumo A editado depois do pedido" }
+        XCTAssertEqual(ideias.mudar(c) { $0.receberCards(pedidoC, [Self.card(301, "de C")], resumo: "resumo C") },
+                       .substituidos(1))
+        XCTAssertEqual(ideias.mudar(a) { $0.receberCards(pedidoA, [Self.card(302, "de A")], resumo: "resumo A") },
+                       .substituidos(1))
+        XCTAssertEqual(ideias.ideia(a)?.quadro.cards.map(\.title), ["de A"])
+        XCTAssertEqual(ideias.ideia(a)?.resumoDosCards, "resumo A")
+        XCTAssertEqual(ideias.ideia(c)?.quadro.cards.map(\.title), ["de C"])
+        XCTAssertEqual(ideias.ideia(c)?.resumoDosCards, "resumo C")
+
+        // Falha mantém os cards e o resumo que os gerou.
+        let outro = try XCTUnwrap(ideias.mudar(a) { $0.pedirGeracao(confirmado: true) } ?? nil)
+        XCTAssertEqual(ideias.mudar(a) { $0.receberCards(outro, nil, resumo: "outro") }, .mantidos)
+        XCTAssertEqual(ideias.ideia(a)?.resumoDosCards, "resumo A")
+    }
+
+    func testTrocarDeRepositorioAindaDescarta() throws {
+        var i = IdeiaBrainstorm(id: Self.uuid(1), contexto: .projeto("p-horta"), repositorio: "", criadaEm: Self.agora)
+        i.ideia = "resumo"
+        let pedido = try XCTUnwrap(i.pedirGeracao())
+        XCTAssertTrue(i.trocarRepositorio("app"))
+        XCTAssertEqual(i.receberCards(pedido, [Self.card(301)], resumo: "resumo"), .descartada)
+        XCTAssertEqual(i.repositorio, "app")
+        XCTAssertEqual(i.quadro.cards, [])
+        XCTAssertEqual(i.resumoDosCards, "")
+        XCTAssertEqual(i.ideia, "resumo", "a conversa e o resumo ficam")
+        XCTAssertEqual(i.quadro.fase, .livre)
+    }
+
+    func testRespostaParaIdeiaApagadaNaoRecria() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let sumiu = Self.uuid(9)
+        XCTAssertNil(ideias.mudar(sumiu) { $0.responder(Self.uuid(101), texto: "tarde", itens: []) })
+        XCTAssertNil(ideias.mudar(sumiu) { $0.receberCards(1, [Self.card(301)], resumo: "") })
+        ideias.salvarTudo()
+        XCTAssertNil(ideias.ideia(sumiu))
+        XCTAssertEqual(b.foto(), [:])
+        XCTAssertTrue(b.agendados.isEmpty)
+    }
+
+    func testPerguntaInterrompida() throws {
+        let b = try Bancada()
+        var primeira: IdeiasSalvas? = b.abrir()
+        let id = try escrita(try XCTUnwrap(primeira), "resumo")
+        primeira?.mudar(id) { _ = $0.perguntar("cabe?", original: nil) }
+        let noAr = try XCTUnwrap(primeira?.ideia(id))
+        XCTAssertFalse(noAr.semResposta(noAr.mensagens[0]), "ainda no ar")
+        primeira?.salvarTudo()
+        primeira = nil
+
+        let ideias = b.abrir()
+        let i = try XCTUnwrap(ideias.ideia(id))
+        let pergunta = i.mensagens[0]
+        XCTAssertTrue(i.semResposta(pergunta))
+        XCTAssertFalse(i.respondendo)
+        XCTAssertTrue(i.podeReenviar(pergunta))
+        XCTAssertEqual(ideias.mudar(id) { $0.reperguntar(pergunta.id) }, true)
+        XCTAssertEqual(ideias.mudar(id) { $0.reperguntar(pergunta.id) }, false, "já está no ar")
+        XCTAssertEqual(ideias.ideia(id)?.mensagens.count, 1)
+        ideias.mudar(id) { $0.responder(pergunta.id, texto: "cabe", itens: []) }
+        XCTAssertEqual(ideias.ideia(id)?.mensagens.map(\.text), ["cabe?", "cabe"])
+
+        // Só a última pergunta pode ser reenviada.
+        var j = i
+        _ = j.perguntar("outra", original: nil)
+        XCTAssertTrue(j.semResposta(pergunta))
+        XCTAssertFalse(j.podeReenviar(pergunta))
+        XCTAssertFalse(j.reperguntar(pergunta.id))
+    }
+
+    func testReenviarBotaoProntoMandaOPedidoInteiro() throws {
+        let lente = LenteBrainstorm.todas[1]
+        var i = IdeiaBrainstorm(id: Self.uuid(1), contexto: .projeto("p"), repositorio: "", criadaEm: Self.agora)
+        _ = i.perguntar("Smallest slice", original: lente.rotulo)
+        XCTAssertEqual(i.mensagens[0].pedidoAoAgente, lente.pedido)
+        XCTAssertEqual(i.mensagens[0].paraAgente, lente.rotulo, "no histórico continua o rótulo")
+        XCTAssertEqual(ChatMessage(isAgent: false, text: lente.rotulo).pedidoAoAgente, lente.rotulo,
+                       "digitado à mão não é botão")
+    }
+
+    // MARK: - Sessão do agente
+
+    func testSessaoPorIdeiaEPapel() {
+        var s = SessoesAgente()
+        let a = Self.uuid(1), c = Self.uuid(2)
+        let papeis: [BrainstormCLI.Papel] = [.conversa, .reescrita, .historias]
+        for (n, papel) in papeis.enumerated() {
+            s.lembrar(ideia: a, papel: papel, pasta: "/r/horta", cli: "claude", sessao: "aaaaaaaa-\(n)")
+            XCTAssertNil(s.ler(ideia: c, papel: papel, pasta: "/r/horta"))
+            s.lembrar(ideia: c, papel: papel, pasta: "/r/horta", cli: "opencode", sessao: "ses_\(n)")
+        }
+        for (n, papel) in papeis.enumerated() {
+            XCTAssertEqual(s.ler(ideia: a, papel: papel, pasta: "/r/horta")?.sessao, "aaaaaaaa-\(n)")
+            XCTAssertEqual(s.ler(ideia: c, papel: papel, pasta: "/r/horta")?.sessao, "ses_\(n)")
+            XCTAssertNil(s.ler(ideia: a, papel: papel, pasta: "/r/outra"), "outra pasta não retoma")
+        }
+        s.lembrar(ideia: a, papel: .norte, pasta: "/r/horta", cli: "claude", sessao: "aaaaaaaa-9")
+        XCTAssertNil(s.ler(ideia: a, papel: .norte, pasta: "/r/horta"), "o norte não retoma")
+
+        s.esquecerClaude()
+        for papel in papeis {
+            XCTAssertNil(s.ler(ideia: a, papel: papel, pasta: "/r/horta"))
+            XCTAssertEqual(s.ler(ideia: c, papel: papel, pasta: "/r/horta")?.cli, "opencode")
+        }
+        s.esquecer(ideia: c)
+        for papel in papeis { XCTAssertNil(s.ler(ideia: c, papel: papel, pasta: "/r/horta")) }
+    }
+
+    func testSessaoNaoVaiParaOArquivo() throws {
+        let b = try Bancada()
+        let ideias = b.abrir()
+        let id = try escrita(ideias, "resumo")
+        var s = SessoesAgente()
+        s.lembrar(ideia: id, papel: .conversa, pasta: "/r/horta", cli: "claude", sessao: "aaaaaaaa-segredo")
+        ideias.salvarTudo()
+        let texto = String(decoding: try XCTUnwrap(b.bytes(id)), as: UTF8.self)
+        XCTAssertFalse(texto.contains("aaaaaaaa-segredo"))
+        XCTAssertFalse(texto.lowercased().contains("sess"))
+        XCTAssertNil(SessoesAgente().ler(ideia: id, papel: .conversa, pasta: "/r/horta"))
+    }
 }
