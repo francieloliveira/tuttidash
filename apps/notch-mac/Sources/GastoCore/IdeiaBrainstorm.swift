@@ -1,5 +1,95 @@
 import Foundation
 
+// MARK: - Ideia
+
+/// De qual projeto é a ideia. Nunca texto vazio: no resto do app, vazio quer dizer «o principal».
+public enum ContextoSalvo: Equatable, Hashable, Sendable {
+    case semProjeto
+    case projeto(String)
+
+    /// `projeto("")` não é contexto: não grava nem abre.
+    public var valido: Bool {
+        if case .projeto(let id) = self { return !CardBrainstorm.vazio(id) }
+        return true
+    }
+}
+
+/// Um card que saiu, ou pode ter saído, para o Linear.
+public struct EnvioSalvo: Equatable {
+    public enum Fase: String, Sendable {
+        case enviando, enviado
+        /// Não se sabe se o Linear criou. Só a pessoa resolve.
+        case incerto
+    }
+
+    public var historiaID: UUID
+    public var titulo: String
+    public var fase: Fase
+    public var issueID: String?
+    public var identifier: String?
+    public var url: String?
+    /// Quem bloqueia este card. Reservado: volta ao disco como veio.
+    public var espera: [NSObject]
+
+    public init(historiaID: UUID, titulo: String, fase: Fase, issueID: String? = nil, identifier: String? = nil,
+                url: String? = nil, espera: [NSObject] = []) {
+        self.historiaID = historiaID
+        self.titulo = titulo
+        self.fase = fase
+        self.issueID = issueID
+        self.identifier = identifier
+        self.url = url
+        self.espera = espera
+    }
+}
+
+/// Uma ideia do Brainstorm: a conversa, o resumo, os cards e o que já foi ao Linear.
+/// As regras ficam aqui; quem grava é `IdeiasSalvas` e o formato do disco é de `ArquivoIdeia`.
+public struct IdeiaBrainstorm: Equatable {
+    public let id: UUID
+    public var contexto: ContextoSalvo
+    /// Slug do repositório; vazio = o principal do projeto.
+    public var repositorio: String
+    public let criadaEm: Date
+    public var alteradaEm: Date
+    public var mensagens: [ChatMessage] = []
+    /// O resumo: a caixa ao lado do chat.
+    public var ideia = ""
+    /// Quantas mensagens já entraram no resumo. O que vier depois acrescenta.
+    public var mensagensNaIdeia = 0
+    /// Itens marcados que já foram para o resumo.
+    public var itensNaIdeia: Set<String> = []
+    /// Cards ainda não enviados. O trabalho em curso sobre eles é só da memória.
+    public var quadro = QuadroBrainstorm<UserStory>()
+    /// O resumo que gerou os cards, para saber se ele mudou depois.
+    public var resumoDosCards = ""
+    public var enviados: [EnvioSalvo] = []
+    /// Campos de primeiro nível que esta versão não conhece. Voltam ao disco iguais.
+    var desconhecidos: [String: NSObject] = [:]
+
+    public init(id: UUID, contexto: ContextoSalvo, repositorio: String, criadaEm: Date) {
+        self.id = id
+        self.contexto = contexto
+        self.repositorio = repositorio
+        self.criadaEm = ArquivoIdeia.emMilissegundos(criadaEm)
+        self.alteradaEm = self.criadaEm
+    }
+
+    static let tetoTitulo = 60
+
+    /// A primeira fala escrita pela pessoa; sem ela, o resumo; depois, o primeiro card.
+    public var titulo: String {
+        let fontes = [mensagens.first { !$0.isAgent && $0.original == nil }?.text, ideia, quadro.cards.first?.title]
+        for fonte in fontes {
+            let linha = (fonte ?? "").split(whereSeparator: \.isNewline).lazy
+                .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+            guard let linha else { continue }
+            return linha.count <= Self.tetoTitulo ? linha : linha.prefix(Self.tetoTitulo - 1) + "…"
+        }
+        return String(localized: "Ideia sem título")
+    }
+}
+
 // MARK: - Mensagem
 
 public struct ChatMessage: Identifiable, Equatable {
@@ -10,15 +100,18 @@ public struct ChatMessage: Identifiable, Equatable {
     public var original: String?
     public var itens: [String] = []
     public var itensUsados: Set<String> = []
+    /// Pergunta cuja resposta ainda não entrou.
+    public var aguardando = false
 
     public init(id: UUID = UUID(), isAgent: Bool, text: String, original: String? = nil,
-                itens: [String] = [], itensUsados: Set<String> = []) {
+                itens: [String] = [], itensUsados: Set<String> = [], aguardando: Bool = false) {
         self.id = id
         self.isAgent = isAgent
         self.text = text
         self.original = original
         self.itens = itens
         self.itensUsados = itensUsados
+        self.aguardando = aguardando
     }
 
     /// Fala do próprio app: na tela, no idioma dela; para o agente, em português.

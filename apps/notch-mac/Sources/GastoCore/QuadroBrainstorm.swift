@@ -64,3 +64,5 @@ public struct QuadroBrainstorm<Card> {
         if fase == .gerando { fase = .livre }
     }
 }
+
+extension QuadroBrainstorm: Equatable where Card: Equatable {}
