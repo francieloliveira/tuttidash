@@ -32,6 +32,20 @@ final class TextosBrainstormTests: XCTestCase {
         XCTAssertEqual(chamadas.map(\.arquivo).sorted(), ["PaginaBrainstorm.swift", "WizardNorte.swift"])
     }
 
+    /// O efeito mora em `abrirLogin()`: vale para o Brainstorm e para o assistente do norte.
+    func testAbrirLoginTrazOClaudeDeVoltaSobATrava() throws {
+        let linhas = try linhasDeCodigo().filter { $0.arquivo == "PaginaBrainstorm.swift" }.map(\.texto)
+        let inicio = try XCTUnwrap(linhas.firstIndex(of: "static func abrirLogin() {"))
+        let corpo = Array(linhas[(inicio + 1)...].prefix { !$0.contains("static func ") })
+        let marca = corpo.firstIndex(of: "presencaClaude.pedirLogin()")
+        XCTAssertNotNil(marca, "o clique não desliga a marca")
+        guard let marca else { return }
+        XCTAssertEqual(corpo[..<marca].last, "trava.lock()")
+        XCTAssertEqual(corpo[(marca + 1)...].first, "trava.unlock()")
+        let abre = try XCTUnwrap(corpo.firstIndex { $0.contains("NSWorkspace.shared.open") })
+        XCTAssertLessThan(marca, abre, "a marca sai antes de o Terminal abrir")
+    }
+
     func testTelaEscreveIdeiaSemAcento() throws {
         // `BrainstormCLI` aceita a grafia antiga na resposta do modelo; não é texto de tela.
         let velhas = try linhasDeCodigo().filter {
