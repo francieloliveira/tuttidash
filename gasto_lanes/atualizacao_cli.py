@@ -9,6 +9,12 @@ Instalação que não bate com ele é "outra": a tela só avisa, sem comparar ve
 `--verificar` é o único escritor de `versoes-clis.json`; o dispatcher e o app só leem. A pasta
 é gravável por uma lane, então o arquivo nunca fornece comando nem endereço: serve para mostrar.
 
+  --verificar           ciclo do dispatcher: só consulta o que venceu; outro já rodando, sai
+  --verificar --agora   clique em "Conferir de novo": consulta tudo; outro já rodando, espera
+
+Saída: 0 = todas as fontes responderam; 1 = não gravou; 2 = argumento errado ou módulo recusado;
+3 = ao menos uma fonte não respondeu.
+
 Somente Python 3 da stdlib.
 """
 from __future__ import annotations
@@ -30,6 +36,30 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import NamedTuple, Optional
+
+
+def _pasta_dos_modulos() -> str:
+    """Pasta deste arquivo, com o catálogo ao lado. Cópia em `~/.transcentia` é gravável por uma lane."""
+    pasta = Path(__file__).resolve().parent
+    catalogo_ao_lado = (pasta / "catalogo.py").resolve()
+    if ".transcentia" in f"{pasta}{catalogo_ao_lado}" or not catalogo_ao_lado.is_file():
+        raise ImportError("catalogo não está no bundle; import recusado")
+    return str(pasta)
+
+
+if __package__:
+    from . import catalogo
+else:  # no pacote do app os módulos ficam lado a lado, e o `-I` tira a pasta deles do sys.path
+    try:
+        _pasta = _pasta_dos_modulos()
+    except ImportError as _recusa:
+        if __name__ != "__main__":
+            raise
+        print(_recusa, file=sys.stderr)
+        sys.exit(2)
+    if _pasta not in sys.path:
+        sys.path.insert(0, _pasta)
+    import catalogo
 
 #: Instalações do Homebrew: Apple silicon e Intel.
 PREFIXOS = (Path("/opt/homebrew"), Path("/usr/local"))
@@ -361,10 +391,6 @@ def _gravar(pasta: Path, estado: dict) -> None:
 # --- Verificação ---------------------------------------------------------------------
 def blocos() -> dict:
     """{executável: bloco `atualizar`} do catálogo. OpenCode e OpenCode Go são o mesmo executável."""
-    try:
-        from gasto_lanes import catalogo
-    except ImportError:  # no pacote do app os módulos ficam lado a lado, sem `gasto_lanes`
-        import catalogo  # type: ignore
     return {d["cli"]: d["atualizar"] for d in catalogo.catalogo().values() if d["cli"] and d["atualizar"]}
 
 
@@ -418,8 +444,13 @@ def precisa_verificar(estado: dict, instaladas: dict, agora: dt.datetime, maquin
     return novas != estado["clis"] or any(urls[cli] and _vencida(e, agora) for cli, e in novas.items())
 
 
-def verificar(pasta: Path, instaladas: dict, baixar, agora: dt.datetime, maquina: Optional[str] = None) -> int:
-    """Atualiza `versoes-clis.json`. 0 = feito, ou outro verificador já roda; 1 = não deu para gravar."""
+def verificar(pasta: Path, instaladas: dict, baixar, agora: dt.datetime, maquina: Optional[str] = None,
+              forcar: bool = False) -> int:
+    """Atualiza `versoes-clis.json`. 0 = feito, ou outro verificador já roda; 1 = não deu para gravar;
+    3 = alguma fonte não respondeu.
+
+    `forcar` é o clique: ignora os prazos e espera a trava, para não terminar sem resposta.
+    """
     pasta = Path(pasta)
     try:
         pasta.mkdir(parents=True, exist_ok=True)
@@ -428,17 +459,18 @@ def verificar(pasta: Path, instaladas: dict, baixar, agora: dt.datetime, maquina
         return 1
     try:
         try:
-            fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(trava, fcntl.LOCK_EX | (0 if forcar else fcntl.LOCK_NB))
         except BlockingIOError:
             return 0
-        return _verificar_com_trava(pasta, instaladas, baixar, agora, maquina or platform.machine())
+        return _verificar_com_trava(pasta, instaladas, baixar, agora, maquina or platform.machine(), forcar)
     except OSError:
         return 1
     finally:
         os.close(trava)
 
 
-def _verificar_com_trava(pasta: Path, instaladas: dict, baixar, agora: dt.datetime, maquina: str) -> int:
+def _verificar_com_trava(pasta: Path, instaladas: dict, baixar, agora: dt.datetime, maquina: str,
+                         forcar: bool) -> int:
     anterior = ler_estado(pasta)["clis"]
     urls = _enderecos(instaladas, maquina)
     clis = {cli: _nova_entrada(anterior.get(cli), lida, urls[cli]) for cli, lida in instaladas.items()}
@@ -446,8 +478,9 @@ def _verificar_com_trava(pasta: Path, instaladas: dict, baixar, agora: dt.dateti
     # A versão instalada não espera a rede.
     _gravar(pasta, estado)
     todos, selo = blocos(), agora.astimezone(dt.timezone.utc).strftime(_DATA)
+    saida = 0
     for cli, e in clis.items():
-        if not urls[cli] or not _vencida(e, agora):
+        if not urls[cli] or not (forcar or _vencida(e, agora)):
             continue
         # Antes da rede: se o processo morrer aqui, o próximo ciclo não repete a consulta.
         e["tentado_em"] = selo
@@ -457,21 +490,23 @@ def _verificar_com_trava(pasta: Path, instaladas: dict, baixar, agora: dt.dateti
         except RespostaInvalida:
             versao = None
         except Exception:  # noqa: BLE001 - falha de um CLI não pode parar os outros
+            saida = 3
             continue
         e["disponivel"], e["disponivel_em"] = versao, selo if versao else None
         e["situacao"] = situacao(e["origem"], e["instalada"], versao)
         _gravar(pasta, estado)
-    return 0
+    return saida
 
 
 def main(argv) -> int:
-    if list(argv) != ["--verificar"]:
-        print("uso: atualizacao_cli.py --verificar", file=sys.stderr)
+    if list(argv) not in (["--verificar"], ["--verificar", "--agora"]):
+        print("uso: atualizacao_cli.py --verificar [--agora]", file=sys.stderr)
         return 2
     # Sem tratador, o SIGALRM encerra o processo mesmo com a rede presa. O que já foi gravado fica.
     signal.signal(signal.SIGALRM, signal.SIG_DFL)
     signal.alarm(LIMITE_PROCESSO_S)
-    return verificar(ESTADO, instaladas_agora(), baixar, dt.datetime.now(dt.timezone.utc))
+    return verificar(ESTADO, instaladas_agora(), baixar, dt.datetime.now(dt.timezone.utc),
+                     forcar="--agora" in argv)
 
 
 if __name__ == "__main__":
