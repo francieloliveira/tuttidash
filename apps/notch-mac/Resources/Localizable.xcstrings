@@ -935,6 +935,38 @@
     "As mudanças são gravadas na hora. Nos campos de texto, aperte Enter para gravar." : {
 
     },
+    "Atrasado: atualize pelo app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind: update it from the app"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrasado: atualize pelo app"
+          }
+        }
+      }
+    },
+    "Atrasado: rode %@ no Terminal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind: run %@ in Terminal"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrasado: rode %@ no Terminal"
+          }
+        }
+      }
+    },
     "Atualizando a lista de modelos…" : {
 
     },
@@ -1155,6 +1187,22 @@
     },
     "Caminhos protegidos" : {
 
+    },
+    "canal estável %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stable channel %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "canal estável %@"
+          }
+        }
+      }
     },
     "Cancelar" : {
 
@@ -1605,6 +1653,22 @@
         }
       }
     },
+    "dado de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "data from %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dado de %@"
+          }
+        }
+      }
+    },
     "Dados atualizados" : {
 
     },
@@ -1757,6 +1821,38 @@
     "Dispatcher pula a checagem da máquina" : {
 
     },
+    "disponível %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "available %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "disponível %@"
+          }
+        }
+      }
+    },
+    "disponível: sem dado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "available: no data"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "disponível: sem dado"
+          }
+        }
+      }
+    },
     "Distribui os cards prontos para as lanes, a cada minuto. Desligado, nenhuma lane começa trabalho novo." : {
 
     },
@@ -1780,6 +1876,22 @@
     },
     "Ela termina o card atual e não pega outro." : {
 
+    },
+    "Em dia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to date"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em dia"
+          }
+        }
+      }
     },
     "Endereço do workspace" : {
 
@@ -2288,6 +2400,22 @@
         }
       }
     },
+    "Há versão nova" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New version available"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há versão nova"
+          }
+        }
+      }
+    },
     "Ideia" : {
       "localizations" : {
         "en" : {
@@ -2371,6 +2499,38 @@
     "Instala as outras ferramentas (gh, tmux)." : {
 
     },
+    "instalada %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "installed %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "instalada %@"
+          }
+        }
+      }
+    },
+    "instalada: sem dado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "installed: no data"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "instalada: sem dado"
+          }
+        }
+      }
+    },
     "Instalado" : {
 
     },
@@ -2379,6 +2539,22 @@
     },
     "Instalado, falta entrar" : {
 
+    },
+    "Instalador próprio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own installer"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalador próprio"
+          }
+        }
+      }
     },
     "Instalar" : {
       "localizations" : {
@@ -3593,6 +3769,22 @@
     "Ou digite o modelo" : {
 
     },
+    "Outra origem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other source"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outra origem"
+          }
+        }
+      }
+    },
     "Padrão da ferramenta" : {
 
     },
@@ -4005,6 +4197,22 @@
     "Rótulo" : {
 
     },
+    "Sem dado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem dado"
+          }
+        }
+      }
+    },
     "SEMANA %lld" : {
       "localizations" : {
         "en" : {
@@ -4226,6 +4434,38 @@
     },
     "Só as lanes ligadas recebem cards novos. Desligar não interrompe o card que já está rodando." : {
 
+    },
+    "Só aviso: fórmula de outro repositório do Homebrew" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice only: formula from another Homebrew repository"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só aviso: fórmula de outro repositório do Homebrew"
+          }
+        }
+      }
+    },
+    "Só aviso: instalação que o TuttiDash não reconhece" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice only: TuttiDash doesn’t recognize this installation"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só aviso: instalação que o TuttiDash não reconhece"
+          }
+        }
+      }
     },
     "Só o caminho. O token em si fica no Keychain. Vazio = só o Keychain." : {
 

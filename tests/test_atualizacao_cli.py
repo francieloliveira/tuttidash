@@ -26,6 +26,7 @@ from gasto_lanes import atualizacao_cli as V
 from gasto_lanes import catalogo as C
 
 AGENTS_D = Path(__file__).resolve().parents[1] / "agents.d"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 NUCLEO = {"source": {"tap": "homebrew/core"}}
 
 
@@ -373,6 +374,17 @@ class VerificarTest(ComPasta):
             "disponivel_em": "2026-12-31T11:24:00Z", "tentado_em": "2026-12-31T11:24:00Z",
             "situacao": "ha_versao_nova", "motivo": ""}}})
         self.assertFalse(V.precisa_verificar(V.ler_estado(self.pasta), OPENCODE_2029, AGORA, "arm64"))
+
+    def test_fixture_do_app_e_o_que_o_verificador_grava(self):
+        """O `VersoesCLITests.swift` lê esta mesma fixture: o formato não diverge entre os dois lados."""
+        fixture = json.loads((FIXTURES / "estado/versoes-clis.json").read_text(encoding="utf-8"))
+        instaladas = {"claude": V.Instalada("claude", "2.1.358"), "codex": V.Instalada("npm", "0.180.0"),
+                      **OPENCODE_2029, "grok": V.Instalada("grok", "1.0.121"),
+                      "dsh": V.Instalada("outra", None, "origem")}
+        self.verificar(instaladas, self.rede({
+            CLAUDE: b"2.1.352\n", CODEX: HTML, OPENCODE: b'{"versions": {"stable": "2.5.1"}}',
+            "https://x.ai/cli/stable": b"1.0.122\n"}))
+        self.assertEqual(json.loads(self.arquivo.read_text(encoding="utf-8")), fixture)
 
     def test_versao_trocada_relê_sem_rede(self):
         recente = antes(minutes=5)

@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "clis": {
+    "claude": {
+      "origem": "claude",
+      "instalada": "2.1.358",
+      "disponivel": "2.1.352",
+      "disponivel_em": "2026-12-31T11:24:00Z",
+      "tentado_em": "2026-12-31T11:24:00Z",
+      "situacao": "em_dia",
+      "motivo": ""
+    },
+    "codex": {
+      "origem": "npm",
+      "instalada": "0.180.0",
+      "disponivel": null,
+      "disponivel_em": null,
+      "tentado_em": "2026-12-31T11:24:00Z",
+      "situacao": "sem_dado",
+      "motivo": ""
+    },
+    "opencode": {
+      "origem": "homebrew",
+      "instalada": "2.0.29",
+      "disponivel": "2.5.1",
+      "disponivel_em": "2026-12-31T11:24:00Z",
+      "tentado_em": "2026-12-31T11:24:00Z",
+      "situacao": "ha_versao_nova",
+      "motivo": ""
+    },
+    "grok": {
+      "origem": "grok",
+      "instalada": "1.0.121",
+      "disponivel": "1.0.122",
+      "disponivel_em": "2026-12-31T11:24:00Z",
+      "tentado_em": "2026-12-31T11:24:00Z",
+      "situacao": "atrasado",
+      "motivo": ""
+    },
+    "dsh": {
+      "origem": "outra",
+      "instalada": null,
+      "disponivel": null,
+      "disponivel_em": null,
+      "tentado_em": null,
+      "situacao": "so_aviso",
+      "motivo": "origem"
+    }
+  }
+}
