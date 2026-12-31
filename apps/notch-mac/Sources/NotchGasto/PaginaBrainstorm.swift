@@ -2041,7 +2041,7 @@ private struct AvisaODesfazer: NSViewRepresentable {
     /// Fica atrás do campo, do mesmo tamanho: é como o acha entre os outros da página.
     final class Marca: NSView {
         var entregar: (String) -> Void = { _ in }
-        private var antes: String?
+        private var antes: (campo: NSTextView, texto: String)?
 
         init() {
             super.init(frame: .zero)
@@ -2057,32 +2057,27 @@ private struct AvisaODesfazer: NSViewRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("sem storyboard") }
 
-        @objc private func vaiMudar(_ aviso: Notification) { antes = campo(de: aviso)?.string }
+        @objc private func vaiMudar(_ aviso: Notification) { antes = campo(de: aviso).map { ($0, $0.string) } }
 
         /// Só o que este desfazer mudou: o gerenciador é da janela inteira.
         @objc private func mudou(_ aviso: Notification) {
             defer { antes = nil }
-            guard let antes, let agora = campo(de: aviso)?.string, agora != antes else { return }
-            entregar(agora)
+            guard let antes, (aviso.object as? UndoManager) === undoManager, antes.campo.string != antes.texto else { return }
+            entregar(antes.campo.string)
         }
 
         private func campo(de aviso: Notification) -> NSTextView? {
             guard let gerente = aviso.object as? UndoManager, gerente === undoManager else { return nil }
-            let meu = convert(bounds, to: nil)
-            func achar(_ v: NSView) -> NSTextView? {
-                if let t = v as? NSTextView, !t.isFieldEditor {
-                    let moldura: NSView = t.enclosingScrollView ?? t
-                    return moldura.convert(moldura.bounds, to: nil).intersects(meu) ? t : nil
-                }
-                for s in v.subviews { if let t = achar(s) { return t } }
-                return nil
+            func campos(_ v: NSView) -> [NSTextView] {
+                if let t = v as? NSTextView { return t.isFieldEditor ? [] : [t] }
+                return v.subviews.flatMap(campos)
             }
-            var acima = superview
-            while let v = acima {
-                if let t = achar(v) { return t }
-                acima = v.superview
+            let todos = window?.contentView.map(campos) ?? []
+            let molduras = todos.map { t in
+                let moldura: NSView = t.enclosingScrollView ?? t
+                return moldura.convert(moldura.bounds, to: nil)
             }
-            return nil
+            return CampoDaMarca.indice(marca: convert(bounds, to: nil), molduras: molduras).map { todos[$0] }
         }
     }
 }
@@ -2154,6 +2149,7 @@ struct EditStorySheet: View {
 
     private func editor(_ texto: Binding<String>, altura: CGFloat) -> some View {
         TextEditor(text: texto)
+            .background(AvisaODesfazer(texto: texto))
             .fontePainel(12)
             .frame(minHeight: altura)
             .padding(6)
