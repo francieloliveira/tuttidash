@@ -3,13 +3,24 @@
 Nada aqui usa rede, CLI ou HOME reais: a árvore de instalação é falsa, em pasta
 temporária, e a rede e o relógio são injetados.
 """
+import contextlib
+import datetime as dt
+import email.message
+import io
 import json
 import os
 import plistlib
 import shutil
+import subprocess
+import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
+import urllib.response
 from pathlib import Path
+from unittest import mock
 
 from gasto_lanes import atualizacao_cli as V
 from gasto_lanes import catalogo as C
@@ -248,6 +259,341 @@ class ComparacaoTest(unittest.TestCase):
                 ("outra", "opencode", b"1.2.3")):
             with self.subTest(origem=origem, corpo=corpo[:30]):
                 self.assertIsNone(V.extrair(origem, self.blocos[agente], corpo))
+
+
+AGORA = dt.datetime(2026, 12, 31, 11, 24, tzinfo=dt.timezone.utc)
+CLAUDE = "https://downloads.claude.ai/claude-code-releases/stable"
+OPENCODE = "https://formulae.brew.sh/api/formula/opencode.json"
+CODEX = "https://registry.npmjs.org/@openai/codex/latest"
+HTML = b"<!doctype html><title>404</title>"
+
+
+def antes(**tempo):
+    return (AGORA - dt.timedelta(**tempo)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Resposta:
+    """Resposta HTTP falsa. `passo` roda a cada leitura (ex.: para avançar o relógio)."""
+
+    def __init__(self, corpo=b"", status=200, pedaco=None, passo=None, tamanho=None):
+        self.status, self.corpo, self.pedaco, self.passo = status, io.BytesIO(corpo), pedaco, passo
+        self.fechada = False
+        self.headers = email.message.Message()
+        if tamanho is not None:
+            self.headers["Content-Length"] = str(tamanho)
+
+    def read1(self, n):
+        if self.passo:
+            self.passo()
+        return self.corpo.read(min(n, self.pedaco or n))
+
+    def close(self):
+        self.fechada = True
+
+
+class ComPasta(unittest.TestCase):
+    def setUp(self):
+        self.pasta = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.pasta, ignore_errors=True)
+        self.addCleanup(os.chmod, self.pasta, 0o700)
+        self.arquivo = self.pasta / "versoes-clis.json"
+        self.pedidos = []
+
+    def entrada(self, **troca):
+        return {"origem": "homebrew", "instalada": "2.0.29", "disponivel": "2.5.1",
+                "disponivel_em": antes(hours=7), "tentado_em": antes(hours=7),
+                "situacao": "ha_versao_nova", "motivo": "", **troca}
+
+    def gravar(self, **clis):
+        self.arquivo.write_text(json.dumps({"schema": 1, "clis": clis}), encoding="utf-8")
+
+    def clis(self):
+        return json.loads(self.arquivo.read_text(encoding="utf-8"))["clis"]
+
+    def rede(self, respostas):
+        """`baixar` falso: devolve bytes, levanta a exceção ou chama a função de cada endereço."""
+        def baixar(url):
+            self.pedidos.append(url)
+            r = respostas[url]
+            if isinstance(r, BaseException):
+                raise r
+            return r() if callable(r) else r
+        return baixar
+
+    def http(self, abrir, relogio=lambda: 0.0):
+        """O `baixar` de verdade, com a abertura da conexão falsa."""
+        return lambda url: V.baixar(url, abrir=abrir, relogio=relogio)
+
+    def verificar(self, instaladas, baixar, agora=AGORA, maquina="arm64"):
+        return V.verificar(self.pasta, instaladas, baixar, agora, maquina)
+
+
+OPENCODE_2029 = {"opencode": V.Instalada("homebrew", "2.0.29")}
+
+
+class PrecisaVerificarTest(ComPasta):
+    def precisa(self, instaladas=OPENCODE_2029, maquina="arm64"):
+        return V.precisa_verificar(V.ler_estado(self.pasta), instaladas, AGORA, maquina)
+
+    def test_primeira_vez_seis_horas_e_uma_hora(self):
+        self.assertTrue(self.precisa(), "nunca rodou")
+        for quando, esperado in ((dict(hours=5, minutes=59), False), (dict(hours=6), True),
+                                 (dict(hours=-1), True)):
+            with self.subTest(resposta=quando):
+                self.gravar(opencode=self.entrada(disponivel_em=antes(**quando), tentado_em=antes(**quando)))
+                self.assertEqual(self.precisa(), esperado)
+        for quando, esperado in ((dict(minutes=59), False), (dict(hours=1), True), (dict(minutes=-1), True)):
+            with self.subTest(falha=quando):
+                self.gravar(opencode=self.entrada(tentado_em=antes(**quando)))
+                self.assertEqual(self.precisa(), esperado)
+
+    def test_mudanca_no_disco_e_vista_no_ciclo_seguinte(self):
+        self.gravar(opencode=self.entrada(disponivel_em=antes(minutes=5), tentado_em=antes(minutes=5)))
+        self.assertFalse(self.precisa())
+        self.assertTrue(self.precisa({"opencode": V.Instalada("homebrew", "2.5.1")}))
+        self.assertTrue(self.precisa({"opencode": V.Instalada("npm", "2.0.29")}))
+        self.assertTrue(self.precisa({}), "desinstalado")
+        self.assertTrue(self.precisa({**OPENCODE_2029, "codex": V.Instalada("npm", "0.180.0")}))
+
+    def test_quem_nao_tem_fonte_nao_relanca_a_cada_ciclo(self):
+        instaladas = {"opencode": V.Instalada("outra", None, "tap"), "dsh": V.Instalada("app", "0.3.0")}
+        self.assertTrue(self.precisa(instaladas, maquina="x86_64"))
+        self.assertEqual(self.verificar(instaladas, self.rede({}), maquina="x86_64"), 0)
+        self.assertEqual(self.pedidos, [])
+        self.assertFalse(self.precisa(instaladas, maquina="x86_64"))
+        self.assertEqual([(c["situacao"], c["motivo"]) for c in self.clis().values()],
+                         [("so_aviso", "tap"), ("sem_dado", "")])
+
+
+class VerificarTest(ComPasta):
+    def test_primeira_verificacao_grava_o_formato_do_plano(self):
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: b'{"versions": {"stable": "2.5.1"}}'})), 0)
+        self.assertEqual(json.loads(self.arquivo.read_text(encoding="utf-8")), {"schema": 1, "clis": {"opencode": {
+            "origem": "homebrew", "instalada": "2.0.29", "disponivel": "2.5.1",
+            "disponivel_em": "2026-12-31T11:24:00Z", "tentado_em": "2026-12-31T11:24:00Z",
+            "situacao": "ha_versao_nova", "motivo": ""}}})
+        self.assertFalse(V.precisa_verificar(V.ler_estado(self.pasta), OPENCODE_2029, AGORA, "arm64"))
+
+    def test_versao_trocada_relê_sem_rede(self):
+        recente = antes(minutes=5)
+        self.gravar(opencode=self.entrada(disponivel_em=recente, tentado_em=recente))
+        self.assertEqual(self.verificar({"opencode": V.Instalada("homebrew", "2.5.1")}, self.rede({})), 0)
+        self.assertEqual(self.pedidos, [])
+        self.assertEqual(self.clis()["opencode"], self.entrada(
+            instalada="2.5.1", situacao="em_dia", disponivel_em=recente, tentado_em=recente))
+
+    def test_origem_trocada_apaga_o_disponivel(self):
+        self.gravar(codex=self.entrada(disponivel_em=antes(minutes=5), tentado_em=antes(minutes=5)))
+        self.assertEqual(self.verificar({"codex": V.Instalada("npm", "0.180.0")}, self.rede({})), 0)
+        c = self.clis()["codex"]
+        self.assertEqual((c["origem"], c["disponivel"], c["disponivel_em"], c["situacao"]),
+                         ("npm", None, None, "sem_dado"))
+
+    def test_desinstalado_sai_do_arquivo(self):
+        self.gravar(opencode=self.entrada())
+        self.assertEqual(self.verificar({}, self.rede({})), 0)
+        self.assertEqual(self.clis(), {})
+
+    def test_sem_rede_mantem_dado_e_data(self):
+        self.gravar(opencode=self.entrada())
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("sem rede")})), 0)
+        self.assertEqual(self.pedidos, [OPENCODE])
+        self.assertEqual(self.clis()["opencode"], self.entrada(tentado_em=antes()))
+
+    def test_resposta_malformada_apaga_o_dado(self):
+        for corpo in (HTML, b"{}", b'{"versions": {"stable": "latest"}}', b"\xff\xfe\x00",
+                      b'{"versions": {"stable": "2.5.1"}}' + b" " * (1 << 20)):
+            with self.subTest(corpo=corpo[:40]):
+                self.gravar(opencode=self.entrada())
+                self.assertEqual(self.verificar(OPENCODE_2029, self.http(lambda url, limite: Resposta(corpo))), 0)
+                self.assertEqual(self.clis()["opencode"], self.entrada(
+                    disponivel=None, disponivel_em=None, tentado_em=antes(), situacao="sem_dado"))
+
+    def test_erro_http_e_falha_de_transporte(self):
+        def erro(codigo):
+            def abrir(url, limite):
+                raise urllib.error.HTTPError(url, codigo, "erro", email.message.Message(), io.BytesIO(HTML))
+            return abrir
+        casos = [erro(c) for c in (404, 500, 503)] + [lambda url, limite: Resposta(HTML, status=204)]
+        for abrir in casos:
+            self.gravar(opencode=self.entrada())
+            self.assertEqual(self.verificar(OPENCODE_2029, self.http(abrir)), 0)
+            self.assertEqual(self.clis()["opencode"], self.entrada(tentado_em=antes()))
+
+    def test_tentativa_gravada_antes_da_rede(self):
+        self.gravar(opencode=self.entrada())
+        pid = os.fork()
+        if pid == 0:  # morre sem passar por `finally`, como no limite do processo
+            try:
+                self.verificar(OPENCODE_2029, self.rede({OPENCODE: lambda: os._exit(7)}))
+            finally:
+                os._exit(1)
+        self.assertEqual(os.WEXITSTATUS(os.waitpid(pid, 0)[1]), 7, "chegou à rede")
+        self.assertEqual(self.clis()["opencode"], self.entrada(tentado_em=antes()))
+
+    def test_sem_gravar_nao_consulta(self):
+        for trava_existe in (False, True):
+            with self.subTest(trava_existe=trava_existe):
+                self.gravar(opencode=self.entrada())
+                if trava_existe:
+                    (self.pasta / "versoes-clis.lock").touch()
+                self.pasta.chmod(0o500)
+                self.assertEqual(self.verificar(OPENCODE_2029, self.rede({})), 1)
+                self.pasta.chmod(0o700)
+                self.assertEqual(self.pedidos, [])
+                self.assertEqual(self.clis()["opencode"], self.entrada())
+
+    def test_um_cli_com_erro_nao_afeta_os_outros(self):
+        instaladas = {"claude": V.Instalada("claude", "2.1.358"), **OPENCODE_2029,
+                      "codex": V.Instalada("npm", "0.180.0")}
+        for erro in (V.FalhaTransporte("x"), V.RespostaInvalida("x"), RuntimeError("x")):
+            with self.subTest(erro=type(erro).__name__):
+                self.gravar()
+                self.assertEqual(self.verificar(instaladas, self.rede(
+                    {CLAUDE: b"2.1.352\n", OPENCODE: erro, CODEX: b'{"version": "0.181.0"}'})), 0)
+                self.assertEqual({n: c["situacao"] for n, c in self.clis().items()},
+                                 {"claude": "em_dia", "opencode": "sem_dado", "codex": "ha_versao_nova"})
+
+    def test_cada_cli_e_gravado_assim_que_responde(self):
+        vistos = []
+        instaladas = {"claude": V.Instalada("claude", "2.1.358"), **OPENCODE_2029}
+
+        def segundo():
+            vistos.append(self.clis())
+            return b'{"versions": {"stable": "2.5.1"}}'
+        self.verificar(instaladas, self.rede({CLAUDE: b"2.1.352", OPENCODE: segundo}))
+        self.assertEqual(vistos[0]["claude"]["disponivel"], "2.1.352")
+
+    def test_estado_ilegivel_recomeca(self):
+        bom = json.dumps({"schema": 1, "clis": {"opencode": self.entrada()}})
+        for texto in ("", "[]", bom.replace('"schema": 1', '"schema": 2'), bom.replace('"schema": 1', '"schema": true'),
+                      bom + " " * (1 << 20), '{"schema": 1}', '{"schema": 1, "clis": []}', "[" * 5000):
+            with self.subTest(texto=texto[:30]):
+                self.arquivo.write_text(texto, encoding="utf-8")
+                self.assertEqual(V.ler_estado(self.pasta), {"schema": 1, "clis": {}})
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: b'{"versions": {"stable": "2.5.1"}}'})), 0)
+        self.assertEqual(self.clis()["opencode"]["disponivel"], "2.5.1")
+
+    def test_entrada_adulterada_e_descartada(self):
+        """A lane grava nesta pasta: só passa adiante o que tem o formato que o verificador escreve."""
+        for troca in (dict(origem="x"), dict(instalada="rm -rf"), dict(disponivel="<b>2</b>"), dict(disponivel=2),
+                      dict(disponivel_em="ontem"), dict(disponivel_em="2026-13-40T00:00:00Z"), dict(tentado_em=1),
+                      dict(disponivel_em=None), dict(situacao=[]), dict(motivo="texto livre")):
+            with self.subTest(troca=troca):
+                self.gravar(opencode=self.entrada(**troca))
+                self.assertEqual(V.ler_estado(self.pasta)["clis"], {})
+        self.gravar(opencode="x")
+        self.assertEqual(V.ler_estado(self.pasta)["clis"], {})
+
+    def test_troca_atomica_e_0600(self):
+        alvo = self.pasta / "alvo.txt"
+        alvo.write_text("intacto", encoding="utf-8")
+        self.arquivo.symlink_to(alvo)
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("x")})), 0)
+        self.assertFalse(self.arquivo.is_symlink())
+        self.assertEqual(self.arquivo.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(alvo.read_text(encoding="utf-8"), "intacto")
+        self.assertEqual(sorted(p.name for p in self.pasta.iterdir()),
+                         ["alvo.txt", "versoes-clis.json", "versoes-clis.lock"], "sem temporário esquecido")
+
+    def test_segundo_verificador_sai(self):
+        trava = self.pasta / "versoes-clis.lock"
+        codigo = ("import fcntl, sys\nf = open(sys.argv[1], 'w')\nfcntl.flock(f, fcntl.LOCK_EX)\n"
+                  "print('presa', flush=True)\nsys.stdin.read()\n")
+        outro = subprocess.Popen([sys.executable, "-c", codigo, str(trava)], stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE)
+        try:
+            self.assertEqual(outro.stdout.readline(), b"presa\n")
+            self.assertEqual(self.verificar(OPENCODE_2029, self.rede({})), 0)
+            self.assertEqual(self.pedidos, [])
+            self.assertFalse(self.arquivo.exists())
+        finally:
+            outro.communicate()
+        self.assertEqual(self.verificar(OPENCODE_2029, self.rede({OPENCODE: V.FalhaTransporte("x")})), 0)
+        self.assertTrue(self.arquivo.exists(), "trava solta: o próximo trabalha")
+
+
+class BaixarTest(ComPasta):
+    def test_corpo_inteiro_em_pedacos(self):
+        for tamanho in (None, 7):
+            r = Resposta(b"2.1.352", pedaco=2, tamanho=tamanho)
+            self.assertEqual(self.http(lambda url, limite: r)(CLAUDE), b"2.1.352")
+            self.assertTrue(r.fechada)
+
+    def test_limite_total_por_endereco(self):
+        relogio = [0.0]
+
+        def passar():
+            relogio[0] += 1
+        gotas = Resposta(b"1" * 100, pedaco=1, passo=passar)
+        with self.assertRaises(V.FalhaTransporte):
+            self.http(lambda url, limite: gotas, relogio=lambda: relogio[0])(CLAUDE)
+        self.assertEqual(relogio[0], 10)
+        with self.assertRaises(V.RespostaInvalida):
+            self.http(lambda url, limite: Resposta(b"1" * ((1 << 20) + 1)))(CLAUDE)
+
+    def test_limite_vale_antes_da_primeira_resposta(self):
+        """DNS preso ou cabeçalho que pinga: a conexão nem chegou a abrir."""
+        solta = threading.Event()
+        self.addCleanup(solta.set)
+        with mock.patch.object(V, "LIMITE_S", 0.05), self.assertRaises(V.FalhaTransporte):
+            self.http(lambda url, limite: solta.wait(30))(CLAUDE)
+
+    def test_corpo_cortado_e_falha_de_transporte(self):
+        """`2.1.35` seria versão válida: conexão que cai no meio não pode virar dado."""
+        with self.assertRaises(V.FalhaTransporte):
+            self.http(lambda url, limite: Resposta(b"2.1.35", tamanho=7))(CLAUDE)
+
+    def test_redirecionamento_recusado(self):
+        self.gravar(claude=self.entrada(origem="claude", instalada="2.1.358", disponivel="2.1.352", situacao="em_dia"))
+        pedidos = []
+
+        class Servidor(urllib.request.HTTPSHandler):
+            def https_open(self, req):
+                pedidos.append((req.full_url, req.headers))
+                cab = email.message.Message()
+                cab["Location"] = "https://x.ai/cli/stable"
+                r = urllib.response.addinfourl(io.BytesIO(b"9.9.9"), cab, req.full_url, 302)
+                r.msg = "Found"
+                return r
+        abrir = V.abridor(Servidor())
+        self.assertEqual(self.verificar({"claude": V.Instalada("claude", "2.1.358")}, self.http(abrir)), 0)
+        self.assertEqual([u for u, _ in pedidos], [CLAUDE], "o destino não é consultado")
+        self.assertEqual(self.clis()["claude"]["disponivel"], "2.1.352")
+        self.assertEqual(self.clis()["claude"]["disponivel_em"], antes(hours=7))
+
+
+class MainTest(ComPasta):
+    def test_main_arma_o_limite_de_90s(self):
+        passos = []
+
+        def baixar(url):
+            passos.append(url)
+            raise V.FalhaTransporte("sem rede no teste")
+        with mock.patch.object(V.signal, "alarm", lambda s: passos.append(s)), \
+                mock.patch.object(V, "ESTADO", self.pasta), \
+                mock.patch.object(V, "instaladas_agora", lambda: OPENCODE_2029), \
+                mock.patch.object(V, "baixar", baixar):
+            self.assertEqual(V.main(["--verificar"]), 0)
+        self.assertEqual(passos, [90, OPENCODE])
+        self.assertTrue(self.arquivo.exists())
+
+    def test_main_sem_o_comando_nao_faz_nada(self):
+        with mock.patch.object(V, "verificar") as verificar, contextlib.redirect_stderr(io.StringIO()):
+            for argv in ([], ["--ajuda"], ["--verificar", "x"]):
+                self.assertEqual(V.main(argv), 2)
+        verificar.assert_not_called()
+
+
+class InstaladasTest(Arvore):
+    def test_le_so_os_clis_com_bloco_e_instalados(self):
+        self.claude()
+        self.opencode()
+        self.executavel(self.brew / "bin/gemini")
+        lidas = V.instaladas_agora(pastas=(self.casa / ".local/bin", self.brew / "bin"), casa=self.casa)
+        self.assertEqual(list(lidas), ["claude", "opencode"], "Gemini não tem o bloco; Codex não está instalado")
+        self.assertEqual(lidas["claude"], ("claude", "2.1.358", ""))
+        self.assertFalse((self.raiz / "EXECUTADO").exists())
 
 
 if __name__ == "__main__":
