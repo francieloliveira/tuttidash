@@ -377,10 +377,16 @@ final class IdeiasSalvasTests: XCTestCase {
         try ideias.salvarAgora(id)
         ideias.salvarTudo()
         XCTAssertEqual(b.foto(), [:])
+        XCTAssertTrue(ideias.soNaMemoria(id))
         XCTAssertEqual(ideias.lista(projeto: "p-horta"), [])
         XCTAssertNil(ideias.nova(contexto: .projeto(""), repositorio: ""))
         ideias.mudar(id) { $0.ideia = "um aviso" }
         XCTAssertNotEqual(ideias.nova(contexto: .projeto("p-horta"), repositorio: ""), id)
+        XCTAssertEqual(ideias.lista(projeto: "p-horta"), [id])
+        // Depois de salva, esvaziar não a esconde: o arquivo existe e dá para apagar.
+        ideias.salvarTudo()
+        ideias.mudar(id) { $0.ideia = "" }
+        XCTAssertFalse(ideias.soNaMemoria(id))
         XCTAssertEqual(ideias.lista(projeto: "p-horta"), [id])
     }
 

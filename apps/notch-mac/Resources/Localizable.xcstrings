@@ -209,6 +209,22 @@
         }
       }
     },
+    "«%@» vai para a Lixeira, com a conversa, o resumo e os cards." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” goes to the Trash, with the conversation, the summary and the cards."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» vai para a Lixeira, com a conversa, o resumo e os cards."
+          }
+        }
+      }
+    },
     "%@. %@ %@" : {
       "localizations" : {
         "pt-BR" : {
@@ -403,6 +419,46 @@
         }
       }
     },
+    "%lld ideias não puderam ser abertas" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld idea could not be opened"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ideas could not be opened"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ideia não pôde ser aberta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ideias não puderam ser abertas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld ok" : {
 
     },
@@ -537,22 +593,6 @@
     "A ANTHROPIC_API_KEY foi recusada. Confira a chave e reabra os Ajustes." : {
 
     },
-    "a ideia" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the idea"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a ideia"
-          }
-        }
-      }
-    },
     "A ideia foi editada durante a geração; mantive o seu texto" : {
       "localizations" : {
         "en" : {
@@ -565,6 +605,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A ideia foi editada durante a geração; mantive o seu texto"
+          }
+        }
+      }
+    },
+    "A ideia não foi apagada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The idea was not deleted"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ideia não foi apagada"
           }
         }
       }
@@ -847,6 +903,54 @@
         }
       }
     },
+    "Apagar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar"
+          }
+        }
+      }
+    },
+    "Apagar esta ideia?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this idea?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar esta ideia?"
+          }
+        }
+      }
+    },
+    "Apagar ideia…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete idea…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar ideia…"
+          }
+        }
+      }
+    },
     "Apagar token" : {
 
     },
@@ -903,6 +1007,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As histórias estão sendo geradas."
+          }
+        }
+      }
+    },
+    "As ideias ficam salvas só neste Mac. O texto vai para o provedor do modelo, e o CLI do agente guarda a própria cópia da conversa." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideas are saved only on this Mac. The text goes to the model provider, and the agent CLI keeps its own copy of the conversation."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As ideias ficam salvas só neste Mac. O texto vai para o provedor do modelo, e o CLI do agente guarda a própria cópia da conversa."
           }
         }
       }
@@ -1171,6 +1291,22 @@
     "Card de pedidos da triagem" : {
 
     },
+    "card sem número" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "card without a number"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "card sem número"
+          }
+        }
+      }
+    },
     "Cards que o dispatcher passou para você (%@)" : {
 
     },
@@ -1437,6 +1573,22 @@
     },
     "Conferência antes do push" : {
 
+    },
+    "Confira no Linear antes de enviar de novo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Linear before sending again."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confira no Linear antes de enviar de novo."
+          }
+        }
+      }
     },
     "Consultar limites das contas" : {
       "localizations" : {
@@ -1766,6 +1918,22 @@
     "Documento do diário" : {
 
     },
+    "e mais %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %lld more"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e mais %lld"
+          }
+        }
+      }
+    },
     "Editar" : {
 
     },
@@ -1781,8 +1949,40 @@
     "Ela termina o card atual e não pega outro." : {
 
     },
+    "Ele foi enviado, ou pode ter sido, enquanto estava aberto. A mudança não foi salva." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was sent, or may have been, while it was open. The change was not saved."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele foi enviado, ou pode ter sido, enquanto estava aberto. A mudança não foi salva."
+          }
+        }
+      }
+    },
     "Endereço do workspace" : {
 
+    },
+    "Entendi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendi"
+          }
+        }
+      }
     },
     "Enter para rodar, Ctrl+C para cancelar. " : {
 
@@ -1818,6 +2018,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Entre %1$@ e %2$@"
+          }
+        }
+      }
+    },
+    "Enviar de novo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send again"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar de novo"
           }
         }
       }
@@ -1992,6 +2208,22 @@
     "Esta conta não tem interruptor e não recebe card. SuperGrok (Cursor e Grok Bot) é a mesma cota Sand. Desligar o Grok CLI não muda o % do SuperGrok: cotas e créditos separados." : {
 
     },
+    "Esta ideia não tem projeto. Você pode ler, editar o resumo e apagar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This idea has no project. You can read it, edit the summary and delete it."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ideia não tem projeto. Você pode ler, editar o resumo e apagar."
+          }
+        }
+      }
+    },
     "Esta pasta não é um clone de %@; as lanes não enviam nada daqui." : {
 
     },
@@ -2023,6 +2255,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estas tarefas rodam sozinhas de tempos em tempos. Instale só as que você usa; dá para mudar depois."
+          }
+        }
+      }
+    },
+    "Este card já foi ao Linear" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This card already went to Linear"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este card já foi ao Linear"
           }
         }
       }
@@ -2120,6 +2368,22 @@
     },
     "Fixo" : {
 
+    },
+    "Fora do cadastro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project not registered"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fora do cadastro"
+          }
+        }
+      }
     },
     "Gasto por lane (%@)" : {
 
@@ -2255,6 +2519,38 @@
     "Grok CLI no terminal. Créditos próprios, separados do SuperGrok." : {
 
     },
+    "Há card que pode já estar no Linear. Resolva antes de gerar de novo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A card may already be in Linear. Resolve it before generating again."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há card que pode já estar no Linear. Resolva antes de gerar de novo."
+          }
+        }
+      }
+    },
+    "Há card que pode já estar no Linear. Resolva antes de trocar de repositório." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A card may already be in Linear. Resolve it before switching repositories."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há card que pode já estar no Linear. Resolva antes de trocar de repositório."
+          }
+        }
+      }
+    },
     "Histórias da ideia, cada uma com esforço e lane do catálogo. Marque as que seguem." : {
       "localizations" : {
         "en" : {
@@ -2304,6 +2600,22 @@
         }
       }
     },
+    "Ideia aberta: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open idea: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideia aberta: %@"
+          }
+        }
+      }
+    },
     "Ideia acrescentada" : {
       "localizations" : {
         "en" : {
@@ -2316,6 +2628,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ideia acrescentada"
+          }
+        }
+      }
+    },
+    "Ideia sem título" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideia sem título"
+          }
+        }
+      }
+    },
+    "Ideias salvas neste Mac: abrir outra, começar uma nova ou apagar esta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideas saved on this Mac: open another, start a new one or delete this one."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideias salvas neste Mac: abrir outra, começar uma nova ou apagar esta."
           }
         }
       }
@@ -2485,6 +2829,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intervalo de troca (s)"
+          }
+        }
+      }
+    },
+    "Já está lá" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is there"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já está lá"
+          }
+        }
+      }
+    },
+    "já existe uma ideia com este número" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "an idea with this number already exists"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "já existe uma ideia com este número"
+          }
+        }
+      }
+    },
+    "Já no Linear, e continuam lá:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already in Linear, and they stay there:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já no Linear, e continuam lá:"
           }
         }
       }
@@ -2809,6 +3201,22 @@
     "Mostra o terminal de cada lane no painel de logs." : {
 
     },
+    "Mostrar no Finder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar no Finder"
+          }
+        }
+      }
+    },
     "Mostrar o diff de cada edição" : {
       "localizations" : {
         "en" : {
@@ -2907,6 +3315,70 @@
     "Nada encontrado para «%@»." : {
 
     },
+    "Não está, liberar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not there, release"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não está, liberar"
+          }
+        }
+      }
+    },
+    "Não foi possível abrir a pasta das ideias: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not open the ideas folder: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível abrir a pasta das ideias: %@"
+          }
+        }
+      }
+    },
+    "não há espaço no disco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "there is no disk space left"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não há espaço no disco"
+          }
+        }
+      }
+    },
+    "Não salvo: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não salvo: %@"
+          }
+        }
+      }
+    },
     "Nenhum alerta agora" : {
 
     },
@@ -2990,6 +3462,22 @@
     },
     "Notificações: em breve" : {
 
+    },
+    "Nova ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova ideia"
+          }
+        }
+      }
     },
     "Nunca revisar com o mesmo fornecedor que escreveu o PR" : {
 
@@ -3202,18 +3690,34 @@
         }
       }
     },
-    "o chat" : {
+    "o card ficou incompleto" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "the chat"
+            "value" : "the card is now incomplete"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "o chat"
+            "value" : "o card ficou incompleto"
+          }
+        }
+      }
+    },
+    "O card volta ao normal, desmarcado. Enviar é outro clique." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card goes back to normal, unselected. Sending is another click."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O card volta ao normal, desmarcado. Enviar é outro clique."
           }
         }
       }
@@ -3237,8 +3741,88 @@
     "O Claude para quando passa deste valor." : {
 
     },
+    "O envio parou antes do fim: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending stopped before the end: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O envio parou antes do fim: %@"
+          }
+        }
+      }
+    },
     "O GitHub CLI (gh) não está instalado. Instale com: brew install gh" : {
 
+    },
+    "O Linear não confirmou os cards" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear did not confirm the cards"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Linear não confirmou os cards"
+          }
+        }
+      }
+    },
+    "O Linear não criou o card" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear did not create the card"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Linear não criou o card"
+          }
+        }
+      }
+    },
+    "O Linear respondeu sem confirmar o card" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linear answered without confirming the card"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Linear respondeu sem confirmar o card"
+          }
+        }
+      }
+    },
+    "O projeto desta ideia saiu do cadastro. Você pode ler, editar o resumo e apagar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This idea's project is no longer registered. You can read it, edit the summary and delete it."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O projeto desta ideia saiu do cadastro. Você pode ler, editar o resumo e apagar."
+          }
+        }
+      }
     },
     "O quadro tem %lld histórias do repositório %@. Ao trocar para %@, ele é zerado para não mandar card ao repositório errado. O chat e a ideia ficam." : {
       "localizations" : {
@@ -3280,18 +3864,18 @@
         }
       }
     },
-    "o que está nesta tela" : {
+    "O repositório %@ saiu do projeto. Escolha outro para continuar." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "what is on this screen"
+            "value" : "Repository %@ is no longer in the project. Choose another to continue."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "o que está nesta tela"
+            "value" : "O repositório %@ saiu do projeto. Escolha outro para continuar."
           }
         }
       }
@@ -3593,6 +4177,38 @@
     "Ou digite o modelo" : {
 
     },
+    "Outra cópia do TuttiDash está com as ideias abertas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another copy of TuttiDash has the ideas open"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outra cópia do TuttiDash está com as ideias abertas"
+          }
+        }
+      }
+    },
+    "Outra ideia está enviando cards ao Linear. Espere terminar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another idea is sending cards to Linear. Wait for it to finish."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outra ideia está enviando cards ao Linear. Espere terminar."
+          }
+        }
+      }
+    },
     "Padrão da ferramenta" : {
 
     },
@@ -3681,27 +4297,43 @@
     "Pedir cards à triagem no máximo a cada (s)" : {
 
     },
-    "Pertence a %@: %@. Ao trocar para %@, o chat, a ideia e o quadro são zerados para não mandar card para o projeto errado." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Belongs to %1$@: %2$@. Switching to %3$@ clears the chat, the idea and the board, so no card goes to the wrong project."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pertence a %1$@: %2$@. Ao trocar para %3$@, o chat, a ideia e o quadro são zerados para não mandar card para o projeto errado."
-          }
-        }
-      }
-    },
     "Peso do card" : {
 
     },
     "Pode fechar esta janela." : {
 
+    },
+    "Pode já estar no Linear" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "May already be in Linear"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pode já estar no Linear"
+          }
+        }
+      }
+    },
+    "Podem já estar no Linear:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "May already be in Linear:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podem já estar no Linear:"
+          }
+        }
+      }
     },
     "Precisa do Homebrew" : {
 
@@ -3956,6 +4588,22 @@
     "Repetir a prova quando ambiente ≥" : {
 
     },
+    "Repositório deste contexto: a pasta que o agente lê e a etiqueta repo:<slug> do card. Sem escolha, vale o principal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repository for this context: the folder the agent reads and the card's repo:<slug> label. With no choice, the main one is used."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repositório deste contexto: a pasta que o agente lê e a etiqueta repo:<slug> do card. Sem escolha, vale o principal."
+          }
+        }
+      }
+    },
     "Repositório do GitHub inválido (use dono/repo)." : {
 
     },
@@ -4004,6 +4652,54 @@
     },
     "Rótulo" : {
 
+    },
+    "sem permissão para gravar na pasta das ideias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no permission to write to the ideas folder"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem permissão para gravar na pasta das ideias"
+          }
+        }
+      }
+    },
+    "Sem projeto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No project"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem projeto"
+          }
+        }
+      }
+    },
+    "Sem resposta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answer"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem resposta"
+          }
+        }
+      }
     },
     "SEMANA %lld" : {
       "localizations" : {
@@ -4389,6 +5085,22 @@
     },
     "Tipo" : {
 
+    },
+    "Tira o card daqui. Ele já existe no Linear." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes the card from here. It already exists in Linear."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tira o card daqui. Ele já existe no Linear."
+          }
+        }
+      }
     },
     "Tirar da ideia" : {
       "localizations" : {

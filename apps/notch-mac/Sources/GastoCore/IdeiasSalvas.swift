@@ -125,9 +125,12 @@ public final class IdeiasSalvas {
 
     public func ideia(_ id: UUID) -> IdeiaBrainstorm? { ideias[id] }
 
+    /// Em branco e nunca salva: não aparece na lista e não há o que apagar.
+    public func soNaMemoria(_ id: UUID) -> Bool { ideias[id].map(emBrancoSemArquivo) ?? true }
+
     /// Da mais recente para a mais antiga. Ideia em branco que nunca foi salva não aparece.
     public func lista(onde: (ContextoSalvo) -> Bool) -> [UUID] {
-        ideias.values.filter { onde($0.contexto) && (gravadas.contains($0.id) || !$0.emBranco) }
+        ideias.values.filter { onde($0.contexto) && !emBrancoSemArquivo($0) }
             .sorted { ($0.alteradaEm, $0.id.uuidString) > ($1.alteradaEm, $1.id.uuidString) }
             .map(\.id)
     }
