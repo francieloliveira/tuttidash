@@ -115,7 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // O launchd voltou ao plist antigo: as cópias aposentadas voltam junto.
             if reverteu, case .aposentadas = ap { AposentadoriaControle.restaurar(home: home) }
         } }
-        if PrimeiraAbertura.precisa() {
+        let primeiraAbertura = PrimeiraAbertura.precisa()
+        if primeiraAbertura {
             JanelaPrimeiraAbertura.compartilhada.mostrar { [weak self] in self?.atualizar(forcar: true, mostrarIndicador: true); self?.atualizarUso(mostrarIndicador: true) }
         }
         let args = ProcessInfo.processInfo.arguments
@@ -183,12 +184,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--foto"), i + 1 < args.count {
             caminhoFoto = URL(fileURLWithPath: args[i + 1])
         }
-        if args.contains("--painel") || args.contains("--foto-painel") { modelo.abrirPainel() }
+        if AberturaDoApp.mostraPainel(evento: NSAppleEventManager.shared().currentAppleEvent, argumentos: args,
+                                      primeiraAbertura: primeiraAbertura) { modelo.abrirPainel() }
         // FRA-522: a pílula vive na barra de menus; a pílula antiga sobre o notch só com a opção ligada.
         if PreferenciaNotch.mostrar() { ligarNotch(fixo: fixo) }
         criarItemStatus()
 
-        // Primeira leitura: sem dado ainda conta como antigo. Com `--painel` a abertura já leu.
+        // Primeira leitura: sem dado ainda conta como antigo. Com o painel aberto acima, ela já leu.
         atualizarSeAntigo()
         // FRA-581: as leituras vêm do observador de arquivos (sem FSEvents, ele mesmo faz o polling).
         // Este timer só pega virada de dia/semana, limites que vencem e evento perdido.
@@ -223,10 +225,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PoliticaDock.aoFecharPainel().destino == .encerrar
     }
 
-    /// Clique no Dock com a janela minimizada (não conta como visível): o painel volta.
-    /// Em accessory não há ícone no Dock; reabrir o app não força o painel.
+    /// Clique no Dock, no Finder, no Launchpad ou no Spotlight com o app já aberto: o painel fechado
+    /// ou minimizado volta.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag, NSApp.activationPolicy() == .regular {
+        if AberturaDoApp.mostraPainelAoReabrir(painelNaTela: JanelaPainel.compartilhada.naTela) {
             modelo.abrirPainel()
         }
         return true

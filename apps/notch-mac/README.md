@@ -231,6 +231,9 @@ osascript -e 'tell application "System Events" to make login item at end with pr
 
 Para tirar: remova o item na mesma tela de Itens de Início.
 
+Aberto como item de início, o app fica só na barra de menus. Aberto pelo Finder, Launchpad ou
+Spotlight, mostra o painel, mesmo que já esteja rodando.
+
 ## Onde aparece
 
 - Por padrão, colado no topo da tela que tem notch (MacBook), centrado no notch. A pílula usa

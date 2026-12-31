@@ -13,6 +13,9 @@ final class JanelaPainel: NSObject, NSWindowDelegate {
 
     var modeloAtual: ModeloNotch? { modeloFoto }
 
+    /// Fechada ou minimizada não conta.
+    var naTela: Bool { janela.map { $0.isVisible && !$0.isMiniaturized } ?? false }
+
     func mostrar(modelo: ModeloNotch) {
         modeloFoto = modelo
         epocaPainel += 1
