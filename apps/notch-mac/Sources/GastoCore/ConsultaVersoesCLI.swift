@@ -20,11 +20,16 @@ public actor ConsultaVersoesCLI {
         }
     }
 
+    /// A do app. Uma só: quem sai da seção e volta durante a consulta não abre outro processo.
+    public static let doApp = ConsultaVersoesCLI()
+
     public static let relativo = "gasto_lanes/atualizacao_cli.py"
 
     private let localizar: @Sendable () -> URL?
     private let executar: @Sendable (String, [String]) -> Int32
-    private var emAndamento = false
+    private var emAndamento: Task<Resultado, Never>?
+    /// Cliques à espera da consulta em andamento.
+    private(set) var esperando = 0
 
     /// `executar` pode bloquear: roda numa fila própria, fora da thread da interface.
     public init(localizar: @escaping @Sendable () -> URL? = { ConsultaVersoesCLI.moduloDoPacote() },
@@ -33,12 +38,27 @@ public actor ConsultaVersoesCLI {
         self.executar = executar
     }
 
-    /// `nil` = nada a fazer: o gesto não consulta, ou já há uma consulta em andamento.
+    /// Clique durante uma consulta não lança outra: espera a que já roda e devolve o mesmo resultado.
+    /// `nil` = o gesto não consulta.
     public func pedir(_ gesto: Gesto) async -> Resultado? {
-        guard gesto == .clique, !emAndamento else { return nil }
+        guard gesto == .clique else { return nil }
+        if let emAndamento {
+            esperando += 1
+            defer { esperando -= 1 }
+            return await emAndamento.value
+        }
+        let consulta = Task {
+            let r = await lancar()
+            // Aqui, e não em quem pediu: o próximo clique depois do fim tem de lançar de novo.
+            emAndamento = nil
+            return r
+        }
+        emAndamento = consulta
+        return await consulta.value
+    }
+
+    private func lancar() async -> Resultado {
         guard let modulo = localizar() else { return .moduloIndisponivel }
-        emAndamento = true
-        defer { emAndamento = false }
         let executar = self.executar
         let codigo = await withCheckedContinuation { fim in
             DispatchQueue.global(qos: .userInitiated).async {

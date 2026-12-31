@@ -51,21 +51,27 @@ final class ConsultaVersoesCLITests: XCTestCase {
         XCTAssertFalse(p.comandos[0].contains { $0.contains(lanes.url.path) })
     }
 
+    /// Vale também para quem sai da seção e volta: a tela nova clica na mesma consulta do app.
     func testDoisCliquesUmProcesso() async {
         let fim = DispatchSemaphore(value: 0)
-        let p = Processo(fim: fim)
+        let p = Processo(3, fim: fim)
         let c = consulta(p)
         let primeiro = Task { await c.pedir(.clique) }
         while p.comandos.isEmpty { await Task.yield() }
-        let segundo = await c.pedir(.clique)
-        XCTAssertNil(segundo)
+        let abrir = await c.pedir(.abrir)
+        XCTAssertNil(abrir, "abrir não espera a consulta")
+        let segundo = Task { await c.pedir(.clique) }
+        // Só libera o processo com o segundo clique já dentro.
+        while await c.esperando == 0 { await Task.yield() }
         XCTAssertEqual(p.comandos.count, 1)
         fim.signal()
-        let r = await primeiro.value
-        XCTAssertEqual(r, .feita)
+        let r1 = await primeiro.value, r2 = await segundo.value
+        XCTAssertEqual(r1, .semResposta)
+        XCTAssertEqual(r2, .semResposta)
+        XCTAssertEqual(p.comandos.count, 1)
         fim.signal()
         let terceiro = await c.pedir(.clique)
-        XCTAssertEqual(terceiro, .feita)
+        XCTAssertEqual(terceiro, .semResposta)
         XCTAssertEqual(p.comandos.count, 2)
     }
 
