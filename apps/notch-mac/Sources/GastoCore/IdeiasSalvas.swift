@@ -32,6 +32,8 @@ public final class IdeiasSalvas {
     public private(set) var falhas: [UUID: String] = [:]
     /// Por que este processo não usa as ideias. `nil` = tem a trava.
     public private(set) var bloqueio: String?
+    /// A ideia que está mandando cards. Uma por vez no app.
+    public private(set) var enviando: UUID?
     /// Chamado antes de qualquer mudança que a tela mostra.
     public var aoMudar: () -> Void = {}
 
@@ -164,6 +166,21 @@ public final class IdeiasSalvas {
         }
         ideias[id] = depois
         return resultado
+    }
+
+    // MARK: Envio
+
+    /// `false` = outra ideia está enviando, ou esta está ocupada.
+    public func iniciarEnvio(_ id: UUID) -> Bool {
+        guard enviando == nil, mudar(id, { $0.quadro.iniciarEnvio() }) == true else { return false }
+        enviando = id
+        return true
+    }
+
+    public func terminarEnvio(_ id: UUID) {
+        guard enviando == id else { return }
+        enviando = nil
+        mudar(id) { $0.quadro.terminarEnvio() }
     }
 
     // MARK: Gravar

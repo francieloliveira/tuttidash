@@ -172,8 +172,10 @@ extension IdeiaBrainstorm {
         return .trocada
     }
 
+    /// Card incerto trava: a geração o apagaria sem ninguém saber se ele está no Linear.
     public mutating func pedirGeracao(confirmado: Bool = false) -> Int? {
-        quadro.pedirGeracao(confirmado: confirmado)
+        guard incertos.isEmpty else { return nil }
+        return quadro.pedirGeracao(confirmado: confirmado)
     }
 
     /// `resumo`: o texto que foi no pedido, não o que está na caixa agora.
@@ -185,8 +187,9 @@ extension IdeiaBrainstorm {
     }
 
     /// Os cards são do repositório anterior: saem, e a geração em curso deixa de valer.
+    /// Recusa durante o envio e com card incerto (`TravaBrainstorm.trocarRepositorio`).
     public mutating func trocarRepositorio(_ slug: String) -> Bool {
-        guard slug != repositorio else { return false }
+        guard slug != repositorio, quadro.fase != .enviando, incertos.isEmpty else { return false }
         repositorio = slug
         quadro.invalidarGeracao()
         quadro.cards = []

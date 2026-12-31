@@ -48,6 +48,15 @@ public struct ContextoBrainstorm: Equatable, Sendable {
 }
 
 extension ContextoBrainstorm {
+    /// O contexto gravado na ideia, conferido com o cadastro de agora.
+    public enum Resolvido: Equatable, Sendable {
+        case pronto(ContextoBrainstorm)
+        case semProjeto
+        case foraDoCadastro
+        /// O slug que saiu do projeto.
+        case semRepositorio(String)
+    }
+
     /// O esboço do Brainstorm que vale para `projeto`; vazio quando o contexto da tela é outro.
     /// Quem é o dono da ideia sai de `ProjetosConfig.contexto`, a mesma regra da página:
     /// sem escolha, ou com um id que saiu do cadastro, ela é do principal.

@@ -46,6 +46,7 @@ public enum ArquivoIdeia {
         i.resumoDosCards = try o.texto("resumoDosCards")
         i.enviados = try o.lista("enviados").map(envio)
         i.desconhecidos = raiz.filter { !conhecidos.contains($0.key) }.compactMapValues { $0 as? NSObject }
+        i.interromperEnvios()
         return i
     }
 

@@ -199,7 +199,7 @@ final class IdeiasSalvasTests: XCTestCase {
     // MARK: - Gravação
 
     /// Uma pasta de ideias com relógio, agendador e Lixeira falsos.
-    private final class Bancada {
+    final class Bancada {
         let temp: PastaTemp
         let pasta: URL
         var agora = IdeiasSalvasTests.agora
@@ -268,7 +268,7 @@ final class IdeiasSalvasTests: XCTestCase {
         }
     }
 
-    private struct SemEspaco: LocalizedError { var errorDescription: String? { "sem espaço" } }
+    struct SemEspaco: LocalizedError { var errorDescription: String? { "sem espaço" } }
 
     @discardableResult
     private func escrita(_ ideias: IdeiasSalvas, _ texto: String, projeto: String = "p-horta") throws -> UUID {
