@@ -236,22 +236,50 @@ struct EtiquetaAurora: View {
 // MARK: - Botões
 
 /// Botão principal: pílula com gradiente ciano → azul e texto escuro.
+/// Desligado, perde o gradiente e a sombra: não pode parecer que ainda dá para clicar.
 struct EstiloBotaoPrincipal: ButtonStyle {
     var compacto = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: compacto ? 12 : 13, weight: .semibold, design: .rounded))
-            .foregroundStyle(Aurora.tinta)
-            .frame(maxWidth: compacto ? nil : .infinity)
-            .padding(.horizontal, compacto ? 14 : 0)
-            .padding(.vertical, compacto ? 7 : 11)
-            .background(Capsule().fill(Aurora.gradienteBotao))
-            .shadow(color: Aurora.acento.opacity(configuration.isPressed ? 0.18 : 0.32),
-                    radius: configuration.isPressed ? 6 : 12, y: 4)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isPressed)
+        Corpo(configuration: configuration, compacto: compacto)
+    }
+
+    /// `isEnabled` só chega pelo ambiente de uma `View`.
+    private struct Corpo: View {
+        let configuration: Configuration
+        let compacto: Bool
+        @Environment(\.isEnabled) private var ligado
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: compacto ? 12 : 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(ligado ? Aurora.tinta : Aurora.texto2)
+                .frame(maxWidth: compacto ? nil : .infinity)
+                .padding(.horizontal, compacto ? 14 : 0)
+                .padding(.vertical, compacto ? 7 : 11)
+                .background(FundoBotaoPrincipal(forma: Capsule(), ligado: ligado))
+                .shadow(color: Aurora.acento.opacity(ligado ? (configuration.isPressed ? 0.18 : 0.32) : 0),
+                        radius: configuration.isPressed ? 6 : 12, y: 4)
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .opacity(configuration.isPressed ? 0.9 : 1)
+                .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isPressed)
+        }
+    }
+}
+
+/// Fundo da ação principal: gradiente quando ligada; branco 5% com borda tracejada quando não.
+struct FundoBotaoPrincipal<Forma: InsettableShape>: View {
+    var forma: Forma
+    var ligado: Bool
+
+    var body: some View {
+        if ligado {
+            forma.fill(Aurora.gradienteBotao)
+        } else {
+            forma.fill(Color.white.opacity(0.05))
+                .overlay(forma.strokeBorder(Color.white.opacity(0.28),
+                                            style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        }
     }
 }
 

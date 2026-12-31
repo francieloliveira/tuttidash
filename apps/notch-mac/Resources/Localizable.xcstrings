@@ -244,6 +244,86 @@
     "%lld campo(s) voltaram ao padrão." : {
 
     },
+    "%lld cards ainda não enviados serão substituídos, com as edições que você fez. Os já enviados não mudam." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unsent card will be replaced, including your edits. Sent cards don’t change."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unsent cards will be replaced, including your edits. Sent cards don’t change."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card ainda não enviado será substituído, com as edições que você fez. Os já enviados não mudam."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards ainda não enviados serão substituídos, com as edições que você fez. Os já enviados não mudam."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld cards marcados estão incompletos. Abra e complete o que falta." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld checked card is incomplete. Open it and fill in what’s missing."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld checked cards are incomplete. Open them and fill in what’s missing."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card marcado está incompleto. Abra e complete o que falta."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards marcados estão incompletos. Abra e complete o que falta."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld execução(ões) com custo desconhecido" : {
       "localizations" : {
         "en" : {
@@ -282,6 +362,46 @@
     },
     "%lld falhou" : {
 
+    },
+    "%lld histórias" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld story"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stories"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld história"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld histórias"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld ok" : {
 
@@ -417,6 +537,38 @@
     "A ANTHROPIC_API_KEY foi recusada. Confira a chave e reabra os Ajustes." : {
 
     },
+    "a ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a ideia"
+          }
+        }
+      }
+    },
+    "A ideia foi editada durante a geração; mantive o seu texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The idea was edited while generating; your text was kept"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ideia foi editada durante a geração; mantive o seu texto"
+          }
+        }
+      }
+    },
     "A OPENAI_API_KEY foi recusada. Confira a chave e reabra os Ajustes." : {
 
     },
@@ -462,6 +614,22 @@
     },
     "A área de transferência recusou o texto." : {
 
+    },
+    "Aceite itens no chat ou escreva a ideia, depois gere." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept items in the chat or write the idea, then generate."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceite itens no chat ou escreva a ideia, depois gere."
+          }
+        }
+      }
     },
     "AGORA" : {
       "localizations" : {
@@ -722,6 +890,22 @@
     },
     "Arquivo do token do Copilot (opcional)" : {
 
+    },
+    "As histórias estão sendo geradas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The stories are being generated."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As histórias estão sendo geradas."
+          }
+        }
+      }
     },
     "As lanes deixam de pegar cards deste projeto. Nada muda no Linear, no GitHub nem na pasta." : {
 
@@ -1385,6 +1569,22 @@
         }
       }
     },
+    "Cria os cards marcados no Linear." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates the checked cards in Linear."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria os cards marcados no Linear."
+          }
+        }
+      }
+    },
     "Crie em Linear › Settings › API. Ele fica só no Keychain, nunca no arquivo, e vale também para o dispatcher e o vigia." : {
 
     },
@@ -1449,6 +1649,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desconectar"
+          }
+        }
+      }
+    },
+    "Descreva a ideia. Eu aponto o furo e proponho itens para a caixa ao lado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe the idea. I point out the gaps and suggest items for the box next to this chat."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descreva a ideia. Eu aponto o furo e proponho itens para a caixa ao lado."
           }
         }
       }
@@ -1580,12 +1796,60 @@
     "Entrar no %@" : {
 
     },
+    "Entrar no Claude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Claude"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar no Claude"
+          }
+        }
+      }
+    },
     "Entre %@ e %@" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Entre %1$@ e %2$@"
+          }
+        }
+      }
+    },
+    "Enviar mensagem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send message"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar mensagem"
+          }
+        }
+      }
+    },
+    "Esboço da ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea draft"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esboço da ideia"
           }
         }
       }
@@ -1651,6 +1915,38 @@
     },
     "Esconder até a lista de alertas mudar" : {
 
+    },
+    "Escreva a ideia ou use «Gerar ideia» para liberar as histórias." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the idea or use “Generate idea” to unlock the stories."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escreva a ideia ou use «Gerar ideia» para liberar as histórias."
+          }
+        }
+      }
+    },
+    "Escreva a mensagem para enviar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a message to send."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escreva a mensagem para enviar."
+          }
+        }
+      }
     },
     "Esforço" : {
 
@@ -1831,6 +2127,86 @@
         }
       }
     },
+    "Gerando ideia…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating idea…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerando ideia…"
+          }
+        }
+      }
+    },
+    "Gerar as histórias de novo?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate the stories again?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar as histórias de novo?"
+          }
+        }
+      }
+    },
+    "Gerar de novo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate again"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar de novo"
+          }
+        }
+      }
+    },
+    "Gerar ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar ideia"
+          }
+        }
+      }
+    },
+    "Gerar ideia no chat reúne a conversa e os itens marcados. Continuar o chat e gerar de novo acrescenta. A caixa continua editável." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate idea, in the chat, brings together the conversation and the checked items. Keep chatting and generate again to add more. The box stays editable."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar ideia no chat reúne a conversa e os itens marcados. Continuar o chat e gerar de novo acrescenta. A caixa continua editável."
+          }
+        }
+      }
+    },
     "GitHub: escolha o repositório" : {
 
     },
@@ -1863,6 +2239,22 @@
     "Grok CLI no terminal. Créditos próprios, separados do SuperGrok." : {
 
     },
+    "Histórias da ideia, cada uma com esforço e lane do catálogo. Marque as que seguem." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stories for the idea, each with an effort and a lane from the catalog. Check the ones that go ahead."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histórias da ideia, cada uma com esforço e lane do catálogo. Marque as que seguem."
+          }
+        }
+      }
+    },
     "Homebrew" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1876,6 +2268,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Homebrew"
+          }
+        }
+      }
+    },
+    "Ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideia"
+          }
+        }
+      }
+    },
+    "Ideia acrescentada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea extended"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideia acrescentada"
+          }
+        }
+      }
+    },
+    "Incluir na ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to the idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir na ideia"
           }
         }
       }
@@ -2288,6 +2728,38 @@
     "Mais ações" : {
 
     },
+    "Marque com + o que entra na ideia." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use + to choose what goes into the idea."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marque com + o que entra na ideia."
+          }
+        }
+      }
+    },
+    "Marque um card para enviar ao Linear." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check a card to send it to Linear."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marque um card para enviar ao Linear."
+          }
+        }
+      }
+    },
     "Mede o % do menu SuperGrok pela sessão do Cursor. Não pega card. Cota separada do Grok CLI." : {
 
     },
@@ -2609,6 +3081,22 @@
     "Não gravado ainda. Aperte Enter para gravar." : {
 
     },
+    "Não há conversa nova para juntar à ideia." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no new messages to add to the idea."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há conversa nova para juntar à ideia."
+          }
+        }
+      }
+    },
     "Não instalado" : {
 
     },
@@ -2634,11 +3122,163 @@
     "Não, sempre checar" : {
 
     },
+    "O agente está montando a ideia." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent is putting the idea together."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O agente está montando a ideia."
+          }
+        }
+      }
+    },
+    "O agente está respondendo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent is replying."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O agente está respondendo."
+          }
+        }
+      }
+    },
+    "O agente não devolveu a ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent did not return the idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O agente não devolveu a ideia"
+          }
+        }
+      }
+    },
+    "O agente não devolveu histórias da ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent did not return stories for the idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O agente não devolveu histórias da ideia"
+          }
+        }
+      }
+    },
+    "o chat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the chat"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o chat"
+          }
+        }
+      }
+    },
+    "O Claude está sem login e o OpenCode não respondeu. Clique em «Entrar no Claude» para fazer o login." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is signed out and OpenCode didn’t respond. Click “Sign in to Claude” to sign in."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Claude está sem login e o OpenCode não respondeu. Clique em «Entrar no Claude» para fazer o login."
+          }
+        }
+      }
+    },
     "O Claude para quando passa deste valor." : {
 
     },
     "O GitHub CLI (gh) não está instalado. Instale com: brew install gh" : {
 
+    },
+    "O quadro tem %lld histórias do repositório %@. Ao trocar para %@, ele é zerado para não mandar card ao repositório errado. O chat e a ideia ficam." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The board has %1$lld story from the %2$@ repository. Switching to %3$@ clears it, so no card goes to the wrong repository. The chat and the idea stay."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The board has %1$lld stories from the %2$@ repository. Switching to %3$@ clears it, so no card goes to the wrong repository. The chat and the idea stay."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "O quadro tem %1$lld história do repositório %2$@. Ao trocar para %3$@, ele é zerado para não mandar card ao repositório errado. O chat e a ideia ficam."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "O quadro tem %1$lld histórias do repositório %2$@. Ao trocar para %3$@, ele é zerado para não mandar card ao repositório errado. O chat e a ideia ficam."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "o que está nesta tela" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "what is on this screen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o que está nesta tela"
+          }
+        }
+      }
     },
     "O Terminal não abriu" : {
 
@@ -2915,6 +3555,22 @@
         }
       }
     },
+    "Os cards estão sendo enviados ao Linear." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cards are being sent to Linear."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os cards estão sendo enviados ao Linear."
+          }
+        }
+      }
+    },
     "Ou digite o id" : {
 
     },
@@ -3008,6 +3664,22 @@
     },
     "Pedir cards à triagem no máximo a cada (s)" : {
 
+    },
+    "Pertence a %@: %@. Ao trocar para %@, o chat, a ideia e o quadro são zerados para não mandar card para o projeto errado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belongs to %1$@: %2$@. Switching to %3$@ clears the chat, the idea and the board, so no card goes to the wrong project."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pertence a %1$@: %2$@. Ao trocar para %3$@, o chat, a ideia e o quadro são zerados para não mandar card para o projeto errado."
+          }
+        }
+      }
     },
     "Peso do card" : {
 
@@ -3701,6 +4373,22 @@
     },
     "Tipo" : {
 
+    },
+    "Tirar da ideia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from the idea"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar da ideia"
+          }
+        }
+      }
     },
     "Token da API do Linear" : {
       "localizations" : {
