@@ -68,6 +68,7 @@ COPIAS = (
     ("gasto_lanes/acp.py", "gasto_lanes/acp.py", 0o644),
     ("gasto_lanes/politica_acp.py", "gasto_lanes/politica_acp.py", 0o644),
     ("gasto_lanes/mapa.py", "gasto_lanes/mapa.py", 0o644),
+    ("gasto_lanes/atualizacao_cli.py", "gasto_lanes/atualizacao_cli.py", 0o644),
 )
 PRIVADO = (
     "apps/notch-mac/Privado/python/gasto_privado.py",

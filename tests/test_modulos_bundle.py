@@ -17,7 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = "/usr/bin/python3"
 MODULOS = ("catalogo.py", "agenda.py", "eventos.py", "projetos.py", "privacidade.py", "linear_ids.py", "fila.py",
-           "config.py", "proxy_linear.py", "revisao_ia.py", "erros_conhecidos.py", "instalar.py")
+           "config.py", "proxy_linear.py", "revisao_ia.py", "erros_conhecidos.py", "instalar.py",
+           "atualizacao_cli.py")
 
 GANCHO = (
     "\nimport os as _fra_os, sys as _fra_sys\n"
@@ -69,7 +70,7 @@ class ModulosDoBundle(unittest.TestCase):
         for pasta in ("lanes", "bots", "tools", "gasto_lanes"):
             base = self.home / ".transcentia" / pasta
             for nome in ("catalogo.py", "agenda.py", "eventos.py", "privacidade.py", "projetos.py", "linear_ids.py",
-                         "fila.py", "config.py", "proxy_linear.py", "gasto_privado.py"):
+                         "fila.py", "config.py", "proxy_linear.py", "gasto_privado.py", "atualizacao_cli.py"):
                 _escrever(base / nome, VENENO)
 
     def _tmp(self) -> str:
@@ -151,6 +152,33 @@ class ModulosDoBundle(unittest.TestCase):
         r = self._rodar([PYTHON, str(self.controle / "lanes" / "dispatcher.py"), "--dry-run"])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("recusado", r.stderr)
+        self.assertFalse(self.veneno.exists())
+
+    def test_modulo_de_versoes_vem_do_bundle(self):
+        modulo = self.modulos / "atualizacao_cli.py"
+        carregado = self.tmp / "versoes"
+        with modulo.open("a", encoding="utf-8") as fh:
+            fh.write(f"\nopen({str(carregado)!r}, 'w').write(__file__ + '\\n' + catalogo.__file__)\n")
+        dispatcher = [PYTHON, str(self.controle / "lanes" / "dispatcher.py"), "--dry-run"]
+        r = self._rodar(dispatcher)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertTrue(carregado.is_file(), "o dispatcher não importou o módulo")
+        for linha, nome in zip(carregado.read_text(encoding="utf-8").splitlines(), ("atualizacao_cli.py", "catalogo.py")):
+            self.assertTrue(linha.endswith("/controle/gasto_lanes/" + nome), linha)
+        self._conferir_marca()
+        carregado.unlink()
+        self.marca.unlink()
+        # Atalho para a cópia gravável: recusado, sem executar.
+        modulo.unlink()
+        modulo.symlink_to(self.home / ".transcentia" / "lanes" / "atualizacao_cli.py")
+        r = self._rodar(dispatcher)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("atualizacao_cli.py não está no bundle; import recusado", r.stderr)
+        self.assertFalse(self.veneno.exists())
+        # Sem o módulo o dispatcher abre: um recurso de tela não para as lanes.
+        modulo.unlink()
+        r = self._rodar(dispatcher)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
         self.assertFalse(self.veneno.exists())
 
 
