@@ -141,35 +141,4 @@ final class IdeiaENorteTests: XCTestCase {
         XCTAssertEqual(n.itens[1].first?.palpite, true)
         XCTAssertEqual(n.itens[1].first?.marcado, false, "o que o agente deduziu da ideia o dono é quem marca")
     }
-
-    // MARK: - A ideia do Brainstorm no wizard
-
-    private let horta = ProjetoCadastro(projetoID: "p-horta", nome: "Horta", ativo: true, repo: "/r/horta")
-    private let feira = ProjetoCadastro(projetoID: "p-feira", nome: "Feira", ativo: true, padrao: true, repo: "/r/feira")
-
-    private func ideiaNoWizard(de projeto: ProjetoCadastro, escolhido: String) -> String {
-        ContextoBrainstorm.ideia("  um painel \n", para: projeto, em: [horta, feira], escolhido: escolhido)
-    }
-
-    func testSemEscolhaAIdeiaEDoPrincipal() {
-        XCTAssertEqual(ideiaNoWizard(de: feira, escolhido: ""), "um painel")
-        XCTAssertEqual(ideiaNoWizard(de: horta, escolhido: ""), "", "a ideia do principal não vai para outro projeto")
-    }
-
-    func testEscolhidoAMaoLevaAIdeiaSoNele() {
-        XCTAssertEqual(ideiaNoWizard(de: horta, escolhido: "p-horta"), "um painel")
-        XCTAssertEqual(ideiaNoWizard(de: feira, escolhido: "p-horta"), "", "nem o principal recebe a ideia do escolhido")
-    }
-
-    func testEscolhidoQueSaiuDoCadastroVoltaAoPrincipalComoNaPagina() {
-        XCTAssertEqual(ProjetosConfig.contexto([horta, feira], escolhido: "p-antigo"), feira)
-        XCTAssertEqual(ideiaNoWizard(de: feira, escolhido: "p-antigo"), "um painel")
-        XCTAssertEqual(ideiaNoWizard(de: horta, escolhido: "p-antigo"), "")
-    }
-
-    func testSemProjetoLigadoNaoHaDonoDaIdeia() {
-        var parado = horta
-        parado.ativo = false
-        XCTAssertEqual(ContextoBrainstorm.ideia("x", para: parado, em: [parado], escolhido: ""), "")
-    }
 }

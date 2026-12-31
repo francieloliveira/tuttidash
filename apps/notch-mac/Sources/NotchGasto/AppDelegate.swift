@@ -209,6 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// «Sair» encerra o trabalho automático junto com o app — salvo `agenda.headless`,
     /// que mantém o proxy do Linear e o trabalho de fundo sem a interface.
     func applicationWillTerminate(_ notification: Notification) {
+        SessaoBrainstorm.viva?.ideias.salvarTudo()
         let cfg = Configuracao.lerArquivo()
         let headless = (Configuracao.valor("agenda.headless", em: cfg) as? Bool) == true
         if !headless {

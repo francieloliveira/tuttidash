@@ -2,66 +2,148 @@ import AppKit
 import SwiftUI
 import GastoCore
 
-/// Chat, idéia e cards do Brainstorm. Vive fora da página: trocar de tela não zera.
-/// Só «Limpar tudo» apaga o chat e a idéia. Os cards têm a limpeza deles.
+/// A ideia aberta no Brainstorm. Vive fora da página: trocar de tela não zera.
+/// O conteúdo e a gravação são de `IdeiasSalvas`; aqui fica o que é só da tela.
 final class SessaoBrainstorm: ObservableObject {
     static let parado = "Pronto"
-    static let compartilhada = SessaoBrainstorm()
+    /// A única que usa a pasta e a Lixeira reais.
+    static let compartilhada = SessaoBrainstorm(ideias: IdeiasSalvas(
+        pasta: Configuracao.pastaApp(home: FileManager.default.homeDirectoryForCurrentUser)
+            .appendingPathComponent("ideias", isDirectory: true),
+        relogio: { Date() },
+        agendar: { atraso, tarefa in DispatchQueue.main.asyncAfter(deadline: .now() + atraso, execute: tarefa) },
+        lixeira: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
+        gravar: IdeiasSalvas.gravarNoDisco))
+    /// `nil` = o Brainstorm não foi aberto nesta execução. Ler daqui não cria pasta nem trava.
+    private(set) static weak var viva: SessaoBrainstorm?
 
-    @Published var messages: [ChatMessage]
-    /// Sobe ao limpar. Respostas que ainda estão no ar não reescrevem o chat nem a idéia.
-    @Published var conversaGeracao = 0
-    @Published var chatInput = ""
-    @Published var ideaSummary = ""
-    /// Cards ainda não enviados e o trabalho em curso sobre eles (gerar ou enviar).
-    @Published var quadro = QuadroBrainstorm<UserStory>()
-    @Published var status = SessaoBrainstorm.parado
-    /// Projeto do contexto desta tela (id do Linear). Vazio = o principal da config.
-    /// A escolha é da tela: guardada no app, não na config, e não troca o projeto que o
-    /// dispatcher trabalha (Ajustes › Projetos é quem diz isso).
-    @Published var projetoEscolhido = ""
-    /// Repositório do contexto quando o projeto tem mais de um (FRA-711): o slug vai no
-    /// card como etiqueta `repo:<slug>`; vazio = o repositório principal do projeto.
-    @Published var repositorioEscolhido = ""
-    @Published var editingStory: UserStory?
-    /// Perguntas cuja resposta ainda não voltou.
-    @Published var perguntasEmVoo = 0
-    /// O agente de reescrita está compondo a idéia.
-    @Published var reescrevendo = false
-    @Published var precisaLogin = false
-    /// Por que os cards vão sair sem o norte (nil = norte ativo). Não trava a tela.
-    @Published var avisoNorte: String?
-    /// Quantas mensagens do chat já entraram no esboço. O que vier depois acrescenta.
-    @Published var mensagensNaIdeia = 0
-    /// Itens marcados que já foram para o esboço.
-    @Published var itensNaIdeia: Set<String> = []
-
+    static let mensagemInicial: ChatMessage =
+        .doApp("Descreva a ideia. Eu aponto o furo e proponho itens para a caixa ao lado.")
     static let chaveProjeto = "brainstorm.projeto"
     static let chaveRepositorio = "brainstorm.repo"
+    static let chaveAviso = "brainstorm.avisoOndeFica"
 
-    private init() {
-        messages = [Self.mensagemInicial()]
-        projetoEscolhido = UserDefaults.standard.string(forKey: Self.chaveProjeto) ?? ""
-        repositorioEscolhido = UserDefaults.standard.string(forKey: Self.chaveRepositorio) ?? ""
+    let ideias: IdeiasSalvas
+    @Published private(set) var aberta: UUID?
+    /// O card na folha de edição e a ideia dele, que pode deixar de ser a aberta.
+    struct CardNaFolha: Identifiable {
+        let ideia: UUID
+        let story: UserStory
+        var id: UUID { story.id }
     }
 
-    static func mensagemInicial() -> ChatMessage {
-        .doApp("Descreva a ideia. Eu aponto o furo e proponho itens para a caixa ao lado.")
+    @Published private(set) var naFolha: CardNaFolha?
+    /// Do app inteiro: a falta de login de qualquer ideia destaca o botão.
+    @Published var precisaLogin = false
+    /// O norte do último projeto conferido: por que os cards vão sair sem ele. Não trava a tela.
+    @Published var norteConferido: NorteProjeto.Conferencia?
+    /// A pessoa já leu onde as ideias ficam.
+    @Published private(set) var avisoLido = UserDefaults.standard.bool(forKey: chaveAviso)
+
+    private let semIdeia = IdeiaBrainstorm(id: UUID(), contexto: .semProjeto, repositorio: "", criadaEm: Date())
+
+    init(ideias: IdeiasSalvas) {
+        self.ideias = ideias
+        ideias.aoMudar = { [weak self] in self?.objectWillChange.send() }
+        Self.viva = self
     }
 
-    /// Contexto escolhido nesta tela. Fica guardado para a próxima abertura; projeto
-    /// que saiu do cadastro volta a cair no principal.
-    func escolherProjeto(_ id: String) {
-        projetoEscolhido = id
+    /// A ideia na tela. Sem nenhuma aberta, uma vazia que não aceita mudança.
+    var atual: IdeiaBrainstorm { aberta.flatMap(ideias.ideia) ?? semIdeia }
+
+    /// Muda a ideia aberta. Resposta que chega depois usa `ideias.mudar` com o id de quem pediu.
+    @discardableResult
+    func mudar<T>(_ m: (inout IdeiaBrainstorm) -> T) -> T? { aberta.flatMap { ideias.mudar($0, m) } }
+
+    /// Campo de texto preso à ideia em que foi montado: ao trocar, o campo antigo não escreve na nova.
+    func ligacao(_ campo: WritableKeyPath<IdeiaBrainstorm, String>) -> Binding<String> {
+        let id = aberta
+        return Binding(
+            get: { [ideias] in id.flatMap(ideias.ideia)?[keyPath: campo] ?? "" },
+            set: { [ideias] novo in if let id { ideias.mudar(id) { $0[keyPath: campo] = novo } } })
+    }
+
+    /// Muda quando o agente troca o texto da caixa: o campo começa outro, sem o Desfazer de antes.
+    @Published private(set) var textoDoAgente = 0
+
+    func agenteTrocouOTexto(de id: UUID) { if id == aberta { textoDoAgente += 1 } }
+
+    // MARK: Folha do card
+
+    func abrirFolha(_ story: UserStory) { naFolha = aberta.map { CardNaFolha(ideia: $0, story: story) } }
+
+    func fecharFolha() { naFolha = nil }
+
+    // MARK: Abrir
+
+    /// Pode ser chamada quantas vezes for (a transição entre telas monta a página duas vezes):
+    /// não grava, não cria arquivo e, com uma ideia aberta, não troca.
+    func preparar(_ projetos: [ProjetoCadastro]) {
+        guard ideias.tentarTrava() else { return }
+        if let aberta, ideias.ideia(aberta) != nil {
+            ideias.adotarPrincipal(aberta, projetos: projetos)
+            return
+        }
+        abrirInicial(projetos)
+    }
+
+    private func abrirInicial(_ projetos: [ProjetoCadastro]) {
+        let guardado = UserDefaults.standard
+        aberta = ideias.abrirInicial(escolhido: guardado.string(forKey: Self.chaveProjeto) ?? "",
+                                     repositorio: guardado.string(forKey: Self.chaveRepositorio) ?? "",
+                                     projetos: projetos)
+    }
+
+    func abrir(_ id: UUID?) {
+        guard let id, ideias.ideia(id) != nil else { return }
+        aberta = id
+        guardarEscolha()
+    }
+
+    func abrirProjeto(_ id: String) { abrir(ideias.abrir(projeto: id)) }
+
+    /// No projeto e no repositório da ideia aberta, quando ainda valem.
+    func novaIdeia(_ projetos: [ProjetoCadastro]) {
+        let i = atual
+        let contexto = ContextoBrainstorm.daNovaIdeia(aberta: aberta == nil ? nil : i.contexto, em: projetos)
+        var repositorio = ""
+        if contexto == i.contexto,
+           case .pronto = ContextoBrainstorm.resolver(contexto, repositorio: i.repositorio, em: projetos) {
+            repositorio = i.repositorio
+        }
+        abrir(ideias.nova(contexto: contexto, repositorio: repositorio))
+    }
+
+    func trocarRepositorio(_ slug: String) -> Bool {
+        guard mudar({ $0.trocarRepositorio(slug) }) == true else { return false }
+        guardarEscolha()
+        return true
+    }
+
+    /// Projeto e repositório da última escolha. A versão anterior do app lê as mesmas chaves.
+    private func guardarEscolha() {
+        guard case .projeto(let id) = atual.contexto else { return }
         UserDefaults.standard.set(id, forKey: Self.chaveProjeto)
-        // O slug era do projeto anterior: trocar de projeto também volta ao principal.
-        escolherRepositorio("")
+        UserDefaults.standard.set(atual.repositorio, forKey: Self.chaveRepositorio)
     }
 
-    /// Repositório do contexto dentro do projeto (slug). Vazio = o principal.
-    func escolherRepositorio(_ slug: String) {
-        repositorioEscolhido = slug
-        UserDefaults.standard.set(slug, forKey: Self.chaveRepositorio)
+    /// Vai para a Lixeira. Depois abre a ideia seguinte do mesmo projeto.
+    func apagar(_ id: UUID, projetos: [ProjetoCadastro]) throws {
+        let contexto = ideias.ideia(id)?.contexto
+        try ideias.apagar(id)
+        AgenteBrainstorm.esquecer(ideia: id)
+        guard aberta == id else { return }
+        aberta = nil
+        if case .projeto(let projeto)? = contexto, projetos.contains(where: { $0.projetoID == projeto }) {
+            abrir(ideias.abrir(projeto: projeto))
+        } else {
+            abrirInicial(projetos)
+        }
+    }
+
+    func entendiOndeFica() {
+        avisoLido = true
+        UserDefaults.standard.set(true, forKey: Self.chaveAviso)
     }
 }
 
@@ -70,72 +152,44 @@ final class SessaoBrainstorm: ObservableObject {
 struct PaginaBrainstorm: View {
     var modelo: ModeloNotch
     @ObservedObject private var sessao = SessaoBrainstorm.compartilhada
-    /// Troca à espera de confirmação: o que está na tela é do contexto anterior.
-    @State private var trocaPendente: TrocaContexto?
+    /// Repositório à espera de confirmação: os cards na tela são do anterior.
+    @State private var trocaPendente: TrocaRepositorio?
+    /// Ideia à espera de confirmação para ir à Lixeira.
+    @State private var apagando: UUID?
 
-    private var messages: [ChatMessage] {
-        get { sessao.messages }
-        nonmutating set { sessao.messages = newValue }
-    }
-    private var conversaGeracao: Int {
-        get { sessao.conversaGeracao }
-        nonmutating set { sessao.conversaGeracao = newValue }
-    }
-    private var chatInput: String {
-        get { sessao.chatInput }
-        nonmutating set { sessao.chatInput = newValue }
-    }
-    private var ideaSummary: String {
-        get { sessao.ideaSummary }
-        nonmutating set { sessao.ideaSummary = newValue }
-    }
-    private var stories: [UserStory] {
-        get { sessao.quadro.cards }
-        nonmutating set { sessao.quadro.cards = newValue }
-    }
+    private var ideias: IdeiasSalvas { sessao.ideias }
+    private var ideia: IdeiaBrainstorm { sessao.atual }
+    private var stories: [UserStory] { ideia.quadro.cards }
+    private var fase: FaseCards { ideia.quadro.fase }
     /// Gerando ou enviando cards.
-    private var isGenerating: Bool { sessao.quadro.fase != .livre }
+    private var isGenerating: Bool { fase != .livre }
     private var status: String {
-        get { sessao.status }
-        nonmutating set { sessao.status = newValue }
+        get { ideia.status ?? SessaoBrainstorm.parado }
+        nonmutating set { sessao.mudar { $0.status = newValue } }
     }
     /// Projetos do cadastro. A tela escolhe entre eles sem mexer no principal.
     private var projetos: [ProjetoCadastro] { modelo.config.projetos }
-    /// Contexto do Brainstorm: é este projeto que dá o repositório, o norte e o
-    /// projeto do Linear onde os cards nascem.
+    /// O contexto gravado na ideia, conferido com o cadastro de agora. É ele que dá o
+    /// repositório, o norte e o projeto do Linear onde os cards nascem.
+    private var resolvido: ContextoBrainstorm.Resolvido {
+        ContextoBrainstorm.resolver(ideia.contexto, repositorio: ideia.repositorio, em: projetos)
+    }
+    /// O projeto da ideia, mesmo com o repositório dela fora do cadastro.
     private var projetoAtual: ProjetoCadastro? {
-        ProjetosConfig.contexto(projetos, escolhido: sessao.projetoEscolhido)
+        guard case .projeto(let id) = ideia.contexto else { return nil }
+        return projetos.first { $0.projetoID == id }
     }
     /// Repositórios que viram etiqueta `repo:<slug>` (só valem os do projeto atual).
     private var repositorios: [RepositorioCadastro] {
-        (projetoAtual?.repos ?? []).filter { RepositorioCadastro.slugValido($0.slug) }
+        ContextoBrainstorm(projeto: projetoAtual).repositoriosDoProjeto
     }
-    /// Repositório do contexto quando o projeto tem mais de um; `nil` = o principal.
-    /// Não usa `contexto`: ele é que monta o contexto a partir daqui (laço infinito).
-    private var repositorioAtual: RepositorioCadastro? {
-        guard repositorios.count > 1 else { return nil }
-        return repositorios.first { $0.slug == sessao.repositorioEscolhido }
-    }
-    /// O que os agentes leem e o que vai na etiqueta do card.
+    /// O que os agentes leem e o que vai na etiqueta do card. Vazio quando a ideia está travada.
     private var contexto: ContextoBrainstorm {
-        ContextoBrainstorm(projeto: projetoAtual, repositorio: repositorioAtual)
+        if case .pronto(let c) = resolvido { return c }
+        return ContextoBrainstorm(projeto: nil)
     }
-    private var editingStory: UserStory? {
-        get { sessao.editingStory }
-        nonmutating set { sessao.editingStory = newValue }
-    }
-    private var perguntasEmVoo: Int {
-        get { sessao.perguntasEmVoo }
-        nonmutating set { sessao.perguntasEmVoo = newValue }
-    }
-    private var reescrevendo: Bool {
-        get { sessao.reescrevendo }
-        nonmutating set { sessao.reescrevendo = newValue }
-    }
-    private var precisaLogin: Bool {
-        get { sessao.precisaLogin }
-        nonmutating set { sessao.precisaLogin = newValue }
-    }
+    /// O que trava agente, cards e envio desta ideia, com o motivo.
+    private var travaBase: String? { TravaBrainstorm.base(bloqueio: ideias.bloqueio, contexto: resolvido) }
 
     private var lanes: [String] { Agentes.ordemPainelLanes }
 
@@ -147,7 +201,10 @@ struct PaginaBrainstorm: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if let aviso = sessao.avisoNorte {
+                    linhaDaIdeia
+                    avisosDasIdeias
+                    if let conferido = sessao.norteConferido, conferido.projetoID == projetoAtual?.projetoID,
+                       let aviso = conferido.aviso {
                         Label(aviso, systemImage: "exclamationmark.triangle")
                             .fontePainel(11.5)
                             .foregroundStyle(TemaPainel.amarelo)
@@ -176,42 +233,227 @@ struct PaginaBrainstorm: View {
                 footerBar
             }
         }
+        .onAppear { sessao.preparar(projetos) }
+        .onChange(of: projetos) { _, novos in sessao.preparar(novos) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if ideias.bloqueio != nil { sessao.preparar(projetos) }
+        }
         .task(id: projetoAtual?.projetoID ?? "") {
             // Confere o norte do projeto do contexto ao abrir e ao trocar de projeto
             // (busca a main); não trava a tela.
-            guard let p = projetoAtual else { sessao.avisoNorte = nil; return }
+            guard let p = projetoAtual else { sessao.norteConferido = nil; return }
             let e = await Task.detached { NorteProjeto.estado(p, buscar: true) }.value
-            sessao.avisoNorte = NorteProjeto.avisoBrainstorm(e)
+            // Trocou de projeto enquanto lia: o aviso já é de outro.
+            guard !Task.isCancelled else { return }
+            sessao.norteConferido = .init(projetoID: p.projetoID, aviso: NorteProjeto.avisoBrainstorm(e))
         }
-        .alert("Trocar o contexto do Brainstorm?", isPresented: trocandoContexto) {
+        .alert("Trocar o contexto do Brainstorm?", isPresented: trocandoRepositorio) {
             Button("Cancelar", role: .cancel) { trocaPendente = nil }
             Button("Trocar", role: .destructive) {
                 if let t = trocaPendente { aplicarTroca(t) }
             }
         } message: {
-            Text(mensagemTrocaContexto)
+            Text(mensagemTroca)
+        }
+        .alert("Apagar esta ideia?", isPresented: confirmandoApagar) {
+            Button("Cancelar", role: .cancel) { apagando = nil }
+            Button("Apagar", role: .destructive) { apagar() }
+        } message: {
+            Text(mensagemApagar)
         }
         .alert("Gerar as histórias de novo?", isPresented: confirmandoGeracao) {
-            Button("Cancelar", role: .cancel) { sessao.quadro.cancelarConfirmacao() }
+            Button("Cancelar", role: .cancel) { sessao.mudar { $0.quadro.cancelarConfirmacao() } }
             Button("Gerar de novo", role: .destructive) { generateStories(confirmado: true) }
         } message: {
-            Text("\(sessao.quadro.confirmacao ?? stories.count) cards ainda não enviados serão substituídos, com as edições que você fez. Os já enviados não mudam.")
+            Text("\(ideia.quadro.confirmacao ?? stories.count) cards ainda não enviados serão substituídos, com as edições que você fez. Os já enviados não mudam.")
         }
-        .sheet(item: $sessao.editingStory) { story in
-            let nova = !stories.contains { $0.id == story.id }
+        .sheet(item: Binding(get: { sessao.naFolha }, set: { if $0 == nil { sessao.fecharFolha() } })) { aberto in
+            let story = aberto.story
+            let nova = ideias.ideia(aberto.ideia)?.quadro.cards.contains { $0.id == story.id } != true
             EditStorySheet(story: story, lanes: lanes, criando: nova, norteAtivo: norteNaConversa, onSave: { updated in
-                if let updated {
-                    if let index = stories.firstIndex(where: { $0.id == updated.id }) {
-                        stories[index] = updated
-                    } else {
-                        stories.insert(updated, at: 0)
+                if let updated { avisarSeNaoSalvou(ideias.mudar(aberto.ideia) { $0.guardarCard(updated) }) }
+                sessao.fecharFolha()
+            }, onRemove: {
+                avisarSeNaoSalvou(ideias.mudar(aberto.ideia) { $0.removerCard(story.id) })
+                sessao.fecharFolha()
+            })
+        }
+    }
+
+    /// `false` = o card foi enviado com a folha aberta, e salvar criaria um segundo no Linear.
+    /// `nil` = a ideia dele foi apagada.
+    private func avisarSeNaoSalvou(_ salvou: Bool?) {
+        switch salvou {
+        case true?: break
+        case false?:
+            CentralAvisos.compartilhada.info(
+                String(localized: "Este card já foi ao Linear"),
+                String(localized: "Ele foi enviado, ou pode ter sido, enquanto estava aberto. A mudança não foi salva."))
+        case nil:
+            CentralAvisos.compartilhada.info(
+                String(localized: "Esta ideia não existe mais"),
+                String(localized: "A mudança não foi salva: ela foi apagada enquanto o card estava aberto."))
+        }
+    }
+
+    // MARK: - Ideias
+
+    /// À esquerda, a ideia; à direita, o projeto e o repositório dela.
+    private var linhaDaIdeia: some View {
+        HStack(spacing: 8) {
+            menuDaIdeia
+            Spacer(minLength: 8)
+            if sessao.aberta != nil {
+                seletorProjeto
+                seletorRepositorio
+            }
+        }
+        .disabled(ideias.bloqueio != nil)
+        .padding(.horizontal, 2)
+    }
+
+    private var menuDaIdeia: some View {
+        Menu {
+            Button { sessao.novaIdeia(projetos) } label: { Label("Nova ideia", systemImage: "plus") }
+            if let p = projetoAtual { secaoDeIdeias(Text(p.nome), ideias.lista(projeto: p.projetoID)) }
+            secaoDeIdeias(Text("Sem projeto"), ideias.semProjeto)
+            secaoDeIdeias(Text("Fora do cadastro"), ideias.foraDoCadastro(projetos))
+            if !ideias.problemas.isEmpty {
+                Section {
+                    Text("\(ideias.problemas.count) ideias não puderam ser abertas")
+                    Button { NSWorkspace.shared.activateFileViewerSelecting(ideias.pastasComProblema) } label: {
+                        Label("Mostrar no Finder", systemImage: "folder")
                     }
                 }
-                editingStory = nil
-            }, onRemove: {
-                removeStory(story.id)
-                editingStory = nil
-            })
+            }
+            Divider()
+            Button(role: .destructive) { apagando = sessao.aberta } label: {
+                Label("Apagar ideia…", systemImage: "trash")
+            }
+            .disabled(sessao.aberta.map { ideias.soNaMemoria($0) || ideias.travaApagar($0) != nil } ?? true)
+        } label: {
+            etiquetaDeMenu("lightbulb", nomeDaIdeia, largura: 360, cor: Aurora.acento)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Ideias salvas neste Mac: abrir outra, começar uma nova ou apagar esta.")
+    }
+
+    private var nomeDaIdeia: String {
+        ideias.soNaMemoria(ideia.id) ? String(localized: "Nova ideia") : ideia.titulo
+    }
+
+    @ViewBuilder
+    private func secaoDeIdeias(_ titulo: Text, _ ids: [UUID]) -> some View {
+        if !ids.isEmpty {
+            Section {
+                ForEach(ids, id: \.self) { id in
+                    if let i = ideias.ideia(id) {
+                        Button { sessao.abrir(id) } label: {
+                            if id == sessao.aberta {
+                                Label(rotuloDaIdeia(i), systemImage: "checkmark")
+                            } else {
+                                Text(rotuloDaIdeia(i))
+                            }
+                        }
+                    }
+                }
+            } header: { titulo }
+        }
+    }
+
+    /// «Aviso de rega · 4 histórias · 30/12».
+    private func rotuloDaIdeia(_ i: IdeiaBrainstorm) -> String {
+        var partes = [i.titulo]
+        if !i.quadro.cards.isEmpty { partes.append(String(localized: "\(i.quadro.cards.count) histórias")) }
+        partes.append(i.alteradaEm.formatted(.dateTime.day(.twoDigits).month(.twoDigits)))
+        return partes.joined(separator: " · ")
+    }
+
+    /// O botão dos menus da linha de contexto.
+    private func etiquetaDeMenu(_ icone: String, _ texto: String, largura: CGFloat, cor: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icone).font(.system(size: 9, weight: .semibold)).accessibilityHidden(true)
+            Text(texto)
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: largura, alignment: .leading)
+            Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+        }
+        .foregroundStyle(cor)
+        .padding(.horizontal, 9)
+        .frame(height: 24)
+        .background(Capsule().fill(cor.opacity(0.12)))
+        .overlay(Capsule().strokeBorder(cor.opacity(0.28), lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private var avisosDasIdeias: some View {
+        if let bloqueio = ideias.bloqueio {
+            aviso(bloqueio, icone: "lock", cor: TemaPainel.amarelo, botao: "Tentar de novo") {
+                sessao.preparar(projetos)
+            }
+        } else {
+            if let motivo = sessao.aberta.flatMap({ ideias.falhas[$0] }) ?? ideias.falhas.values.sorted().first {
+                aviso(String(localized: "Não salvo: \(motivo)"), icone: "exclamationmark.triangle",
+                      cor: Aurora.vermelho, botao: "Tentar de novo") { ideias.salvarTudo() }
+            }
+            if !sessao.avisoLido {
+                aviso(String(localized: "As ideias ficam salvas só neste Mac. O texto vai para o provedor do modelo, e o CLI do agente guarda a própria cópia da conversa."),
+                      icone: "internaldrive", cor: Aurora.texto2, botao: "Entendi") { sessao.entendiOndeFica() }
+            }
+        }
+    }
+
+    private func aviso(_ texto: String, icone: String, cor: Color, botao: LocalizedStringKey,
+                       acao: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Label(texto, systemImage: icone)
+                .fontePainel(11.5)
+                .foregroundStyle(cor)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(botao, action: acao).buttonStyle(EstiloBotaoSecundario(compacto: true))
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: Apagar
+
+    private var confirmandoApagar: Binding<Bool> {
+        Binding(get: { apagando != nil }, set: { if !$0 { apagando = nil } })
+    }
+
+    /// Quantas pendências cabem no alerta antes de só contar.
+    private static let tetoPendencias = 6
+
+    private var mensagemApagar: String {
+        guard let id = apagando, let i = ideias.ideia(id) else { return "" }
+        var linhas = [String(localized: "«\(i.titulo)» vai para a Lixeira, com a conversa, o resumo e os cards.")]
+        func lista(_ titulo: String, _ itens: [String]) {
+            guard !itens.isEmpty else { return }
+            linhas += ["", titulo] + itens.prefix(Self.tetoPendencias).map { "• \($0)" }
+            if itens.count > Self.tetoPendencias {
+                linhas.append(String(localized: "e mais \(itens.count - Self.tetoPendencias)"))
+            }
+        }
+        let p = ideias.pendencias(id)
+        lista(String(localized: "Podem já estar no Linear:"), p.incertos)
+        lista(String(localized: "Já no Linear, e continuam lá:"), p.enviados.map { e in
+            let partes = [e.identifier, e.url].compactMap { $0 }
+            return partes.isEmpty ? String(localized: "card sem número") : partes.joined(separator: " · ")
+        })
+        return linhas.joined(separator: "\n")
+    }
+
+    private func apagar() {
+        guard let id = apagando else { return }
+        apagando = nil
+        do {
+            try sessao.apagar(id, projetos: projetos)
+        } catch {
+            CentralAvisos.compartilhada.erro(String(localized: "A ideia não foi apagada"), error.localizedDescription)
         }
     }
 
@@ -220,7 +462,6 @@ struct PaginaBrainstorm: View {
     private var passoAtual: Int {
         if stories.contains(where: \.approved) { return 3 }
         if !stories.isEmpty { return 2 }
-        if !ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return 1 }
         return 1
     }
 
@@ -232,21 +473,6 @@ struct PaginaBrainstorm: View {
             chevron
             passo(3, "Linear")
             Spacer(minLength: 8)
-            seletorProjeto
-            seletorRepositorio
-            Button { limparConversa() } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "trash").font(.system(size: 9.5, weight: .semibold))
-                    Text("Limpar tudo")
-                }
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(Aurora.vermelho.opacity(0.9))
-                .padding(.horizontal, 9)
-                .frame(height: 24)
-                .background(Capsule().fill(Aurora.vermelho.opacity(0.10)))
-            }
-            .buttonStyle(.plain)
-            .help("Zera o chat e a ideia. Os cards ficam.")
         }
         .padding(.horizontal, 2)
         .padding(.bottom, 2)
@@ -254,18 +480,16 @@ struct PaginaBrainstorm: View {
 
     // MARK: - Contexto (projeto e repositório)
 
-    /// Troca pedida na tela, à espera de confirmação: o que está em cima é do contexto anterior.
-    private enum TrocaContexto: Equatable {
-        case projeto(ProjetoCadastro)
-        /// `nil` = voltar ao repositório principal.
-        case repositorio(RepositorioCadastro?)
+    /// Troca de repositório à espera de confirmação. `nil` = voltar ao principal.
+    private struct TrocaRepositorio: Equatable {
+        var para: RepositorioCadastro?
     }
 
     /// O que o contexto não entrega. Some quando está tudo no lugar: nada trava a tela,
     /// mas o dono sabe por que o card não anda.
     @ViewBuilder
     private var avisosDoContexto: some View {
-        if let p = projetoAtual {
+        if let p = contexto.projeto {
             if contexto.repo.trimmingCharacters(in: .whitespaces).isEmpty {
                 Label("Contexto \(p.nome) sem pasta: o chat e as histórias precisam do repositório. Defina em Ajustes › Projetos.",
                       systemImage: "folder.badge.questionmark")
@@ -291,7 +515,7 @@ struct PaginaBrainstorm: View {
                 Text("Nenhum projeto em Ajustes › Projetos")
             } else {
                 ForEach(projetos) { p in
-                    Button { pedirTroca(.projeto(p)) } label: {
+                    Button { if p.projetoID != projetoAtual?.projetoID { sessao.abrirProjeto(p.projetoID) } } label: {
                         if p.projetoID == projetoAtual?.projetoID {
                             Label(rotuloProjeto(p), systemImage: "checkmark")
                         } else {
@@ -301,20 +525,7 @@ struct PaginaBrainstorm: View {
                 }
             }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "folder").font(.system(size: 9, weight: .semibold))
-                Text(projetoAtual?.nome ?? "Sem projeto")
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: 200, alignment: .leading)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
-            }
-            .foregroundStyle(Aurora.azul)
-            .padding(.horizontal, 9)
-            .frame(height: 24)
-            .background(Capsule().fill(Aurora.azul.opacity(0.12)))
-            .overlay(Capsule().strokeBorder(Aurora.azul.opacity(0.28), lineWidth: 1))
+            etiquetaDeMenu("folder", nomeDoProjeto, largura: 200, cor: Aurora.azul)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -322,22 +533,37 @@ struct PaginaBrainstorm: View {
         .help("Projeto do contexto: o norte e o projeto do Linear dos cards. Não troca o principal que o dispatcher trabalha.")
     }
 
+    private var nomeDoProjeto: String {
+        if let p = projetoAtual { return p.nome }
+        return resolvido == .foraDoCadastro ? String(localized: "Fora do cadastro") : String(localized: "Sem projeto")
+    }
+
+    /// Slug da ideia que saiu do projeto.
+    private var repositorioAusente: String? {
+        if case .semRepositorio(let slug) = resolvido { return slug }
+        return nil
+    }
+
+    private var travaRepositorio: String? {
+        TravaBrainstorm.trocarRepositorio(fase: fase, incertos: ideia.incertos.count)
+    }
+
     /// Repositório do card quando o projeto tem mais de um (FRA-711). O slug vai na
     /// etiqueta `repo:<slug>` do card; é assim que o dispatcher escolhe a pasta.
     @ViewBuilder
     private var seletorRepositorio: some View {
-        if contexto.temEscolhaDeRepositorio {
+        if repositorios.count > 1 || repositorioAusente != nil {
             Menu {
-                Button { pedirTroca(.repositorio(nil)) } label: {
-                    if repositorioAtual == nil {
+                Button { pedirTroca(nil) } label: {
+                    if ideia.repositorio.isEmpty {
                         Label("principal (sem etiqueta)", systemImage: "checkmark")
                     } else {
                         Text("principal (sem etiqueta)")
                     }
                 }
                 ForEach(repositorios, id: \.slug) { r in
-                    Button { pedirTroca(.repositorio(r)) } label: {
-                        if r.slug == repositorioAtual?.slug {
+                    Button { pedirTroca(r) } label: {
+                        if r.slug == ideia.repositorio {
                             Label(r.slug, systemImage: "checkmark")
                         } else {
                             Text(r.slug)
@@ -345,25 +571,16 @@ struct PaginaBrainstorm: View {
                     }
                 }
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "shippingbox").font(.system(size: 9, weight: .semibold))
-                    Text(repositorioAtual.map { "repo:\($0.slug)" } ?? "repo principal")
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: 150, alignment: .leading)
-                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
-                }
-                .foregroundStyle(Aurora.violeta)
-                .padding(.horizontal, 9)
-                .frame(height: 24)
-                .background(Capsule().fill(Aurora.violeta.opacity(0.12)))
-                .overlay(Capsule().strokeBorder(Aurora.violeta.opacity(0.28), lineWidth: 1))
+                etiquetaDeMenu(repositorioAusente == nil ? "shippingbox" : "exclamationmark.triangle",
+                               ideia.repositorio.isEmpty ? "repo principal" : "repo:\(ideia.repositorio)",
+                               largura: 150, cor: repositorioAusente == nil ? Aurora.violeta : Aurora.ambar)
+                    .opacity(travaRepositorio == nil ? 1 : 0.55)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Repositório deste contexto: a pasta que o agente lê e a etiqueta repo:<slug> do card. Sem escolha, vale o principal.")
+            .disabled(travaRepositorio != nil)
+            .help(travaRepositorio ?? String(localized: "Repositório deste contexto: a pasta que o agente lê e a etiqueta repo:<slug> do card. Sem escolha, vale o principal."))
         }
     }
 
@@ -375,65 +592,34 @@ struct PaginaBrainstorm: View {
         return partes.joined(separator: " · ")
     }
 
-    private var mensagemTrocaContexto: String {
-        switch trocaPendente {
-        case .projeto(let p):
-            let de = projetoAtual?.nome ?? "o projeto atual"
-            var tem = [String]()
-            if !stories.isEmpty { tem.append(String(localized: "\(stories.count) histórias")) }
-            if !ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { tem.append(String(localized: "a ideia")) }
-            if messages.count > 1 { tem.append(String(localized: "o chat")) }
-            let oQue = tem.isEmpty ? String(localized: "o que está nesta tela") : tem.joined(separator: ", ")
-            return String(localized: "Pertence a \(de): \(oQue). Ao trocar para \(p.nome), o chat, a ideia e o quadro são zerados para não mandar card para o projeto errado.")
-        case .repositorio(let r):
-            let de = repositorioAtual?.slug ?? "o principal"
-            let para = r?.slug ?? "o principal"
-            return String(localized: "O quadro tem \(stories.count) histórias do repositório \(de). Ao trocar para \(para), ele é zerado para não mandar card ao repositório errado. O chat e a ideia ficam.")
-        case nil:
-            return ""
-        }
+    private var mensagemTroca: String {
+        guard let troca = trocaPendente else { return "" }
+        let de = ideia.repositorio.isEmpty ? "o principal" : ideia.repositorio
+        let para = troca.para?.slug ?? "o principal"
+        return String(localized: "O quadro tem \(stories.count) histórias do repositório \(de). Ao trocar para \(para), ele é zerado para não mandar card ao repositório errado. O chat e a ideia ficam.")
     }
 
-    private var trocandoContexto: Binding<Bool> {
+    private var trocandoRepositorio: Binding<Bool> {
         Binding(get: { trocaPendente != nil },
                 set: { if !$0 { trocaPendente = nil } })
     }
 
     private var confirmandoGeracao: Binding<Bool> {
-        Binding(get: { sessao.quadro.confirmacao != nil },
-                set: { if !$0 { sessao.quadro.cancelarConfirmacao() } })
+        Binding(get: { ideia.quadro.confirmacao != nil },
+                set: { if !$0 { sessao.mudar { $0.quadro.cancelarConfirmacao() } } })
     }
 
-    /// Troca de projeto zera tudo; troca de repositório zera o quadro. Sem nada a perder, troca direto.
-    private func pedirTroca(_ troca: TrocaContexto) {
-        switch troca {
-        case .projeto(let p):
-            guard p.projetoID != projetoAtual?.projetoID else { return }
-            let vazio = stories.isEmpty
-                && ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                && messages.count <= 1
-            if vazio { aplicarTroca(troca) } else { trocaPendente = troca }
-        case .repositorio(let r):
-            guard r?.slug != repositorioAtual?.slug else { return }
-            if stories.isEmpty { aplicarTroca(troca) } else { trocaPendente = troca }
-        }
+    /// Trocar de repositório zera o quadro. Sem card a perder, troca direto.
+    private func pedirTroca(_ r: RepositorioCadastro?) {
+        guard (r?.slug ?? "") != ideia.repositorio, travaRepositorio == nil else { return }
+        let troca = TrocaRepositorio(para: r)
+        if stories.isEmpty { aplicarTroca(troca) } else { trocaPendente = troca }
     }
 
-    private func aplicarTroca(_ troca: TrocaContexto) {
-        switch troca {
-        case .projeto(let p):
-            sessao.escolherProjeto(p.projetoID)
-            limparConversa()
-            stories = []
-            status = "Contexto: \(p.nome)"
-        case .repositorio(let r):
-            sessao.escolherRepositorio(r?.slug ?? "")
-            // Os cards que ainda estão no ar são do repositório anterior. O chat segue valendo.
-            sessao.quadro.invalidarGeracao()
-            stories = []
-            status = r.map { "Repositório: \($0.slug)" } ?? "Repositório: o principal"
-        }
+    private func aplicarTroca(_ troca: TrocaRepositorio) {
         trocaPendente = nil
+        guard sessao.trocarRepositorio(troca.para?.slug ?? "") else { return }
+        status = troca.para.map { "Repositório: \($0.slug)" } ?? "Repositório: o principal"
     }
 
     private var chevron: some View {
@@ -465,8 +651,8 @@ struct PaginaBrainstorm: View {
                 RotuloSecao(titulo: String(localized: "Ideia"), icone: "sparkles", cor: Aurora.acento)
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: 3) {
-                    if reescrevendo { EfeitoThinking() }
-                    linhasDeStatus(motivo: motivoDoCartao, comStatus: !reescrevendo)
+                    if ideia.reescrevendo { EfeitoThinking() }
+                    linhasDeStatus(motivo: motivoDoCartao, comStatus: !ideia.reescrevendo)
                 }
             }
             Text("Gerar ideia no chat reúne a conversa e os itens marcados. Continuar o chat e gerar de novo acrescenta. A caixa continua editável.")
@@ -474,7 +660,7 @@ struct PaginaBrainstorm: View {
                 .foregroundStyle(Aurora.mudo)
                 .fixedSize(horizontal: false, vertical: true)
 
-            TextEditor(text: $sessao.ideaSummary)
+            campoDaIdeia
                 .font(.system(size: 13, design: .rounded))
                 .foregroundStyle(Aurora.texto)
                 .scrollContentBackground(.hidden)
@@ -487,6 +673,20 @@ struct PaginaBrainstorm: View {
         }
         .padding(14)
         .vidroAurora(raio: 16)
+    }
+
+    /// Sem a trava não há campo: `disabled` não impede o `TextEditor` de receber texto do teclado.
+    @ViewBuilder
+    private var campoDaIdeia: some View {
+        if ideias.bloqueio == nil {
+            TextEditor(text: sessao.ligacao(\.ideia))
+                .background(AvisaODesfazer(texto: sessao.ligacao(\.ideia)))
+                // Campo novo por ideia e por texto do agente: sem isto, «Desfazer» aplicaria o que
+                // foi digitado antes sobre um texto que já é outro.
+                .id([AnyHashable(sessao.aberta), AnyHashable(sessao.textoDoAgente)])
+        } else {
+            Color.clear
+        }
     }
 
     /// O status e, quando a ação principal está travada, o motivo. Um não esconde o outro.
@@ -512,16 +712,18 @@ struct PaginaBrainstorm: View {
     }
 
     private var travaHistorias: String? {
-        TravaBrainstorm.gerarHistorias(ideia: ideaSummary, reescrevendo: reescrevendo, fase: sessao.quadro.fase)
+        TravaBrainstorm.gerarHistorias(ideia: ideia.ideia, reescrevendo: ideia.reescrevendo, fase: fase,
+                                       incertos: ideia.incertos.count, base: travaBase)
     }
     private var motivoDoCartao: String? {
-        TravaBrainstorm.cartaoIdeia(ideia: ideaSummary, temNovidade: temNovidade, reescrevendo: reescrevendo,
-                                    respondendo: perguntasEmVoo > 0, fase: sessao.quadro.fase)
+        TravaBrainstorm.cartaoIdeia(ideia: ideia.ideia, temNovidade: temNovidade, reescrevendo: ideia.reescrevendo,
+                                    respondendo: ideia.respondendo, fase: fase, incertos: ideia.incertos.count,
+                                    base: travaBase)
     }
     private var travaMensagem: String? {
-        TravaBrainstorm.enviarMensagem(texto: chatInput, respondendo: perguntasEmVoo > 0)
+        TravaBrainstorm.enviarMensagem(texto: ideia.rascunho, respondendo: ideia.respondendo, base: travaBase)
     }
-    private var travaCards: String? { TravaBrainstorm.mexerNosCards(fase: sessao.quadro.fase) }
+    private var travaCards: String? { TravaBrainstorm.mexerNosCards(fase: fase, base: travaBase) }
 
     // MARK: - Chat (auxiliar)
 
@@ -536,26 +738,29 @@ struct PaginaBrainstorm: View {
                             .font(.system(size: 10, weight: .semibold))
                         Text("Entrar no Claude")
                     }
-                    .foregroundStyle(precisaLogin ? Aurora.ambar : Color.white.opacity(0.92))
+                    .foregroundStyle(sessao.precisaLogin ? Aurora.ambar : Color.white.opacity(0.92))
                 }
                 .buttonStyle(EstiloBotaoSecundario(compacto: true))
-                .overlay { if precisaLogin { Capsule().strokeBorder(Aurora.ambar, lineWidth: 1.5) } }
+                .overlay { if sessao.precisaLogin { Capsule().strokeBorder(Aurora.ambar, lineWidth: 1.5) } }
             }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(messages) { msg in
+                    ForEach([SessaoBrainstorm.mensagemInicial] + ideia.mensagens) { msg in
                         HStack {
                             if msg.isAgent {
                                 agentBubble(msg)
                                 Spacer(minLength: 24)
                             } else {
                                 Spacer(minLength: 24)
-                                userBubble(msg.text)
+                                VStack(alignment: .trailing, spacing: 4) {
+                                    userBubble(msg.text)
+                                    if ideia.semResposta(msg) { semResposta(msg) }
+                                }
                             }
                         }
                     }
-                    if perguntasEmVoo > 0 {
+                    if ideia.respondendo {
                         HStack {
                             EfeitoThinking()
                             Spacer(minLength: 24)
@@ -578,16 +783,17 @@ struct PaginaBrainstorm: View {
                                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                         }
                         .buttonStyle(Pressionavel())
-                        .disabled(perguntasEmVoo > 0)
-                        .help(lente.pedidoNaTela)
+                        .opacity(travaBase == nil ? 1 : 0.55)
+                        .disabled(ideia.respondendo || travaBase != nil)
+                        .help(travaBase ?? lente.pedidoNaTela)
                     }
                 }
             }
 
             Button(action: gerarIdeia) {
                 HStack(spacing: 7) {
-                    if reescrevendo { ProgressView().controlSize(.small) }
-                    Text(reescrevendo ? "Gerando ideia…" : "Gerar ideia")
+                    if ideia.reescrevendo { ProgressView().controlSize(.small) }
+                    Text(ideia.reescrevendo ? "Gerando ideia…" : "Gerar ideia")
                 }
             }
             .buttonStyle(EstiloBotaoPrincipal())
@@ -595,7 +801,7 @@ struct PaginaBrainstorm: View {
             .help(travaIdeia ?? "")
 
             HStack(spacing: 8) {
-                TextField("", text: $sessao.chatInput,
+                TextField("", text: sessao.ligacao(\.rascunho),
                           prompt: Text("Pergunte ou descreva a ideia…").foregroundColor(Aurora.mudo))
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5, design: .rounded))
@@ -606,6 +812,8 @@ struct PaginaBrainstorm: View {
                     .background(Capsule().fill(Color.black.opacity(0.24)))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                     .onSubmit { enviar(texto: nil) }
+                    .id(sessao.aberta)
+                    .disabled(travaBase != nil)
 
                 Button { enviar(texto: nil) } label: {
                     Image(systemName: "arrow.up")
@@ -693,6 +901,7 @@ struct PaginaBrainstorm: View {
                             .foregroundStyle(marcado ? Aurora.acento : Aurora.texto2)
                         }
                         .buttonStyle(.plain)
+                        .disabled(travaBase != nil)
                         .help(marcado ? "Tirar da ideia" : "Incluir na ideia")
                     }
                 }
@@ -700,6 +909,21 @@ struct PaginaBrainstorm: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A pergunta ficou sem resposta porque o app fechou. Nada é reenviado sozinho.
+    private func semResposta(_ msg: ChatMessage) -> some View {
+        HStack(spacing: 8) {
+            Label("Sem resposta", systemImage: "exclamationmark.bubble")
+                .fontePainel(11)
+                .foregroundStyle(Aurora.ambar)
+            if ideia.podeReenviar(msg) {
+                Button("Enviar de novo") { reenviar(msg.id) }
+                    .buttonStyle(EstiloBotaoSecundario(compacto: true))
+                    .disabled(travaBase != nil)
+                    .help(travaBase ?? "")
+            }
+        }
     }
 
     private func userBubble(_ text: String) -> some View {
@@ -718,60 +942,68 @@ struct PaginaBrainstorm: View {
     /// `texto` pronto (atalho). `nil` lê o campo do chat. A idéia vai no prompt, não no balão.
     /// O norte do projeto está ativo e vai na conversa: a lente que depende dele aparece.
     private var norteNaConversa: Bool {
-        !contexto.norte.isEmpty && sessao.avisoNorte == nil
+        NorteProjeto.ativoNoBrainstorm(norte: contexto.norte, projetoID: projetoAtual?.projetoID,
+                                       conferencia: sessao.norteConferido)
     }
 
     /// `lente`: o balão mostra o rótulo dela no idioma da tela; o agente recebe o pedido em português.
     private func enviar(texto: String?, lente: LenteBrainstorm? = nil) {
-        let ideia = ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines)
-        let mostrado = (texto ?? chatInput).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !mostrado.isEmpty, perguntasEmVoo == 0 else { return }
-        let digitado = lente?.pedido ?? mostrado
-        messages.append(ChatMessage(isAgent: false, text: mostrado, original: lente?.rotulo))
-        chatInput = ""
-        let historico = messages
-        let historias = stories.map { "\($0.title) [\($0.esforco.rawValue)/\($0.lane)]" }
+        guard travaBase == nil, let id = sessao.aberta else { return }
+        let mostrado = (texto ?? ideia.rascunho).trimmingCharacters(in: .whitespacesAndNewlines)
+        let pergunta = ideias.mudar(id) { i -> UUID? in
+            let p = i.perguntar(mostrado, original: lente?.rotulo)
+            if p != nil { i.rascunho = "" }
+            return p
+        } ?? nil
+        if let pergunta { buscarResposta(de: id, pergunta: pergunta) }
+    }
+
+    private func reenviar(_ pergunta: UUID) {
+        guard travaBase == nil, let id = sessao.aberta,
+              ideias.mudar(id, { $0.reperguntar(pergunta) }) == true else { return }
+        buscarResposta(de: id, pergunta: pergunta)
+    }
+
+    /// A resposta volta para `id`, a ideia que perguntou, seja qual for a que estiver aberta.
+    private func buscarResposta(de id: UUID, pergunta: UUID) {
+        guard let i = ideias.ideia(id), let mensagem = i.mensagens.first(where: { $0.id == pergunta }) else { return }
+        let historias = i.quadro.cards.map { "\($0.title) [\($0.esforco.rawValue)/\($0.lane)]" }
         let contexto = self.contexto
-        let geracao = conversaGeracao
-        perguntasEmVoo += 1
         Task {
             let resp: String
             var faltaLogin = false
             do {
                 resp = try await AgenteBrainstorm.responder(
-                    mensagem: digitado, ideia: ideia,
-                    historias: historias, historico: historico, contexto: contexto)
+                    id: id, mensagem: mensagem.pedidoAoAgente,
+                    ideia: i.ideia.trimmingCharacters(in: .whitespacesAndNewlines), historias: historias,
+                    historico: [SessaoBrainstorm.mensagemInicial] + i.mensagens, contexto: contexto)
             } catch {
                 resp = error.localizedDescription
                 faltaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
             }
             await MainActor.run { [faltaLogin] in
-                guard geracao == conversaGeracao else { return }
-                perguntasEmVoo = max(0, perguntasEmVoo - 1)
-                precisaLogin = faltaLogin
+                sessao.precisaLogin = faltaLogin
                 let fala = BrainstormCLI.separarItens(resp)
                 let visivel = fala.texto.isEmpty
                     ? (fala.itens.isEmpty ? resp : String(localized: "Marque com + o que entra na ideia."))
                     : fala.texto
-                messages.append(ChatMessage(isAgent: true, text: visivel, itens: fala.itens))
+                ideias.mudar(id) { $0.responder(pergunta, texto: visivel, itens: fala.itens) }
             }
         }
     }
 
     /// O + marca ou desmarca. A ideia só muda em Gerar ideia.
     private func alternarItem(_ item: String, mensagem id: UUID) {
-        guard let indice = messages.firstIndex(where: { $0.id == id }) else { return }
-        if messages[indice].itensUsados.contains(item) {
-            messages[indice].itensUsados.remove(item)
-        } else {
-            messages[indice].itensUsados.insert(item)
+        sessao.mudar { i in
+            guard let n = i.mensagens.firstIndex(where: { $0.id == id }) else { return }
+            if i.mensagens[n].itensUsados.remove(item) == nil { i.mensagens[n].itensUsados.insert(item) }
         }
     }
 
     private var itensSelecionados: [String] {
         var vistos = Set<String>()
         var lista: [String] = []
-        for msg in messages {
+        for msg in ideia.mensagens {
             for item in msg.itens where msg.itensUsados.contains(item) && vistos.insert(item).inserted {
                 lista.append(item)
             }
@@ -780,91 +1012,71 @@ struct PaginaBrainstorm: View {
     }
 
     private var itensNovos: [String] {
-        itensSelecionados.filter { !sessao.itensNaIdeia.contains($0) }
+        itensSelecionados.filter { !ideia.itensNaIdeia.contains($0) }
     }
 
     private func textoConversa(_ faixa: ArraySlice<ChatMessage>) -> String {
-        faixa.compactMap { msg -> String? in
-            if msg.isAgent, msg.itens.isEmpty, msg.id == messages.first?.id { return nil }
-            let quem = msg.isAgent ? "Agente" : "Pessoa"
-            return "\(quem): \(msg.paraAgente)"
-        }.joined(separator: "\n")
+        faixa.map { "\($0.isAgent ? "Agente" : "Pessoa"): \($0.paraAgente)" }.joined(separator: "\n")
     }
 
     private var travaIdeia: String? {
-        TravaBrainstorm.gerarIdeia(temNovidade: temNovidade, reescrevendo: reescrevendo, respondendo: perguntasEmVoo > 0)
+        TravaBrainstorm.gerarIdeia(temNovidade: temNovidade, reescrevendo: ideia.reescrevendo,
+                                   respondendo: ideia.respondendo, base: travaBase)
     }
 
     private var temNovidade: Bool {
-        let inicio = min(sessao.mensagensNaIdeia, messages.count)
-        let nova = textoConversa(messages[inicio...])
+        let inicio = min(ideia.mensagensNaIdeia, ideia.mensagens.count)
+        let nova = textoConversa(ideia.mensagens[inicio...])
         return !nova.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !itensNovos.isEmpty
     }
 
     /// Reúne a conversa nova e os itens marcados num esboço. O que já está na caixa permanece e o resto acrescenta.
     private func gerarIdeia() {
-        guard travaIdeia == nil else { return }
-        let inicio = min(sessao.mensagensNaIdeia, messages.count)
-        let fim = messages.count
-        let conversa = textoConversa(messages[inicio..<fim])
+        guard travaIdeia == nil, let id = sessao.aberta else { return }
+        let fim = ideia.mensagens.count
+        let conversa = textoConversa(ideia.mensagens[min(ideia.mensagensNaIdeia, fim)..<fim])
         let novos = itensNovos
-        let base = ideaSummary
-        reescrevendo = true
-        let geracao = conversaGeracao
+        let base = ideia.ideia
+        ideias.mudar(id) { $0.reescrevendo = true }
         let contexto = self.contexto
         Task {
             let resultado: Result<String, Error>
             do {
                 resultado = .success(try await AgenteBrainstorm.reescrever(
-                    ideia: base, conversa: conversa, itens: novos, contexto: contexto))
+                    id: id, ideia: base, conversa: conversa, itens: novos, contexto: contexto))
             } catch {
                 resultado = .failure(error)
             }
             await MainActor.run {
-                guard geracao == conversaGeracao else { return }
-                reescrevendo = false
                 switch resultado {
                 case .success(let texto):
-                    let limpo = texto.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if limpo.isEmpty {
-                        status = String(localized: "O agente não devolveu a ideia")
-                    } else if ideaSummary == base {
-                        ideaSummary = limpo
-                        sessao.mensagensNaIdeia = max(sessao.mensagensNaIdeia, fim)
-                        sessao.itensNaIdeia.formUnion(novos)
-                        status = base.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            ? String(localized: "Esboço da ideia")
-                            : String(localized: "Ideia acrescentada")
-                    } else {
-                        status = String(localized: "A ideia foi editada durante a geração; mantive o seu texto")
+                    ideias.mudar(id) { i in
+                        switch i.receberIdeia(texto, base: base, ate: fim, itens: novos) {
+                        case .vazia: i.status = String(localized: "O agente não devolveu a ideia")
+                        case .editadaNoMeio:
+                            i.status = String(localized: "A ideia foi editada durante a geração; mantive o seu texto")
+                        case .trocada:
+                            i.status = base.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                ? String(localized: "Esboço da ideia")
+                                : String(localized: "Ideia acrescentada")
+                            sessao.agenteTrocouOTexto(de: id)
+                        }
                     }
                 case .failure(let error):
-                    precisaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
-                    status = error.localizedDescription
+                    sessao.precisaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
+                    ideias.mudar(id) {
+                        $0.reescrevendo = false
+                        $0.status = error.localizedDescription
+                    }
                 }
             }
         }
     }
 
-    /// Zera o chat e a idéia. Os cards ficam.
-    private func limparConversa() {
-        conversaGeracao += 1
-        sessao.quadro.invalidarGeracao()
-        messages = [SessaoBrainstorm.mensagemInicial()]
-        chatInput = ""
-        ideaSummary = ""
-        perguntasEmVoo = 0
-        reescrevendo = false
-        precisaLogin = false
-        status = SessaoBrainstorm.parado
-        sessao.mensagensNaIdeia = 0
-        sessao.itensNaIdeia = []
-    }
-
     // MARK: - Gerar
 
     private var gerarBar: some View {
-        let gerando = sessao.quadro.fase == .gerando
+        let gerando = fase == .gerando
         return Button { generateStories() } label: {
             HStack(spacing: 7) {
                 if gerando { ProgressView().controlSize(.small) }
@@ -932,8 +1144,8 @@ struct PaginaBrainstorm: View {
                     .strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], spacing: 10) {
-                    ForEach($sessao.quadro.cards) { $story in
-                        kanbanCard(story: $story)
+                    ForEach(stories) { story in
+                        if ideia.ehIncerto(story.id) { cardIncerto(story) } else { kanbanCard(story) }
                     }
                 }
             }
@@ -942,67 +1154,101 @@ struct PaginaBrainstorm: View {
         .vidroAurora(raio: 16)
     }
 
-    private func kanbanCard(story: Binding<UserStory>) -> some View {
+    private func kanbanCard(_ story: UserStory) -> some View {
         ZStack(alignment: .topTrailing) {
             Button {
-                editingStory = story.wrappedValue
+                sessao.abrirFolha(story)
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(story.wrappedValue.title)
+                    Text(story.title)
                         .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Aurora.texto)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.trailing, 22)
-                    Text(story.wrappedValue.description)
+                    Text(story.description)
                         .font(.system(size: 11, design: .rounded))
                         .foregroundStyle(Aurora.mudo)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if !story.wrappedValue.faltando(norteAtivo: norteNaConversa).isEmpty {
-                        Text("Falta: \(story.wrappedValue.faltando(norteAtivo: norteNaConversa).map(\.rotuloNaTela).joined(separator: ", "))")
+                    if !story.faltando(norteAtivo: norteNaConversa).isEmpty {
+                        Text("Falta: \(story.faltando(norteAtivo: norteNaConversa).map(\.rotuloNaTela).joined(separator: ", "))")
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
                             .foregroundStyle(Aurora.vermelho)
                     }
                     Spacer(minLength: 0)
                     HStack(spacing: 4) {
-                        tag(text: "P\(story.wrappedValue.priority)", destaque: false)
-                        tag(text: "\(story.wrappedValue.estimate) pts", destaque: false)
-                        tag(text: story.wrappedValue.esforco.rotuloTag, destaque: true)
-                        tag(text: story.wrappedValue.lane, destaque: true)
+                        tag(text: "P\(story.priority)", destaque: false)
+                        tag(text: "\(story.estimate) pts", destaque: false)
+                        tag(text: story.esforco.rotuloTag, destaque: true)
+                        tag(text: story.lane, destaque: true)
                     }
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Color.white.opacity(story.approved.wrappedValue ? 0.055 : 0.03)))
+                    .fill(Color.white.opacity(story.approved ? 0.055 : 0.03)))
                 .overlay(
                     RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(
-                        !story.wrappedValue.faltando(norteAtivo: norteNaConversa).isEmpty ? Aurora.vermelho.opacity(0.55)
-                            : (story.approved.wrappedValue ? Aurora.verde.opacity(0.45)
+                        !story.faltando(norteAtivo: norteNaConversa).isEmpty ? Aurora.vermelho.opacity(0.55)
+                            : (story.approved ? Aurora.verde.opacity(0.45)
                                                            : Color.white.opacity(0.07)),
                         lineWidth: 1)
                 )
             }
             .buttonStyle(Pressionavel())
-            .disabled(travaCards != nil)
+            .disabled(travaCards != nil || !ideia.podeMexer(story.id))
             .help(travaCards ?? "")
 
             Button {
-                story.approved.wrappedValue.toggle()
+                sessao.mudar { $0.marcar(story.id, !story.approved) }
             } label: {
-                Image(systemName: story.approved.wrappedValue ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(story.approved.wrappedValue ? Aurora.verde : Aurora.apagado)
+                Image(systemName: story.approved ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(story.approved ? Aurora.verde : Aurora.apagado)
                     .font(.system(size: 15))
                     .padding(8)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help(story.approved.wrappedValue ? "Desmarcar card" : "Marcar para o Linear")
-            .accessibilityLabel(story.approved.wrappedValue ? "Desmarcar card" : "Marcar card")
+            .disabled(travaBase != nil || !ideia.podeMexer(story.id))
+            .help(story.approved ? "Desmarcar card" : "Marcar para o Linear")
+            .accessibilityLabel(story.approved ? "Desmarcar card" : "Marcar card")
         }
+    }
+
+    /// O envio foi interrompido ou a resposta não provou nada. Só a pessoa sabe se o card existe.
+    private func cardIncerto(_ story: UserStory) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Pode já estar no Linear", systemImage: "questionmark.circle")
+                    .fontePainel(11, .semibold)
+                    .foregroundStyle(Aurora.ambar)
+                Text(story.title)
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Aurora.texto)
+                    .lineLimit(2)
+                Text("Confira no Linear antes de enviar de novo.")
+                    .fontePainel(11)
+                    .foregroundStyle(Aurora.mudo)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Button("Já está lá") { sessao.mudar { $0.resolverIncerto(story.id, jaEsta: true) } }
+                    .help("Tira o card daqui. Ele já existe no Linear.")
+                Button("Não está, liberar") { sessao.mudar { $0.resolverIncerto(story.id, jaEsta: false) } }
+                    .help("O card volta ao normal, desmarcado. Enviar é outro clique.")
+            }
+            .buttonStyle(EstiloBotaoSecundario(compacto: true))
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Aurora.ambar.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
+            .strokeBorder(Aurora.ambar.opacity(0.45), lineWidth: 1))
     }
 
     private func tag(text: String, destaque: Bool) -> some View {
@@ -1017,7 +1263,8 @@ struct PaginaBrainstorm: View {
 
     private var travaAprovar: String? {
         TravaBrainstorm.aprovar(marcados: stories.filter(\.approved).count, incompletos: marcadasIncompletas,
-                                fase: sessao.quadro.fase)
+                                fase: fase, outraEnviando: ideias.enviando.map { $0 != sessao.aberta } ?? false,
+                                base: travaBase)
     }
 
     private var footerBar: some View {
@@ -1035,17 +1282,17 @@ struct PaginaBrainstorm: View {
                 Text("Remover").foregroundStyle(Aurora.vermelho.opacity(0.9))
             }
             .buttonStyle(EstiloBotaoSecundario(compacto: true))
-            .disabled(!haMarcadas || isGenerating)
-            Button { for i in stories.indices { stories[i].approved = true } } label: {
+            .disabled(!haMarcadas || isGenerating || travaBase != nil)
+            Button { sessao.mudar { $0.marcarTodas(true) } } label: {
                 Text("Marcar todas")
             }
             .buttonStyle(EstiloBotaoSecundario(compacto: true))
-            .disabled(stories.isEmpty)
-            Button { for i in stories.indices { stories[i].approved = false } } label: {
+            .disabled(stories.isEmpty || travaBase != nil)
+            Button { sessao.mudar { $0.marcarTodas(false) } } label: {
                 Text("Desmarcar todas")
             }
             .buttonStyle(EstiloBotaoSecundario(compacto: true))
-            .disabled(!haMarcadas)
+            .disabled(!haMarcadas || travaBase != nil)
             Spacer(minLength: 8)
             if marcadasIncompletas > 0 {
                 PilulaAurora(titulo: "\(marcadasIncompletas) incompleto(s)", cor: Aurora.vermelho, compacta: true)
@@ -1062,48 +1309,50 @@ struct PaginaBrainstorm: View {
 
     /// Com cards na tela, a primeira chamada só abre a confirmação.
     private func generateStories(confirmado: Bool = false) {
-        let trimmed = ideaSummary.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard travaHistorias == nil, let id = sessao.aberta else { return }
+        let resumo = ideia.ideia.trimmingCharacters(in: .whitespacesAndNewlines)
         let etiquetas = Self.etiquetasDoProcesso()
         guard !etiquetas.isEmpty else {
             status = "Nenhuma lane com esforço no catálogo"
             return
         }
-        guard let pedido = sessao.quadro.pedirGeracao(confirmado: confirmado) else { return }
+        guard let pedido = ideias.mudar(id, { $0.pedirGeracao(confirmado: confirmado) }) ?? nil else { return }
         status = travaHistorias ?? ""
         let contexto = self.contexto
 
         Task {
             let resultado: Result<[BrainstormCLI.HistoriaGerada], Error>
             do {
-                let lista = try await AgenteBrainstorm.gerarHistorias(ideia: trimmed, etiquetas: etiquetas,
+                let lista = try await AgenteBrainstorm.gerarHistorias(id: id, ideia: resumo, etiquetas: etiquetas,
                                                                       contexto: contexto)
                 resultado = .success(lista)
             } catch {
                 resultado = .failure(error)
             }
             await MainActor.run {
-                // «Limpar tudo», trocar de projeto ou de repositório no meio da geração: a resposta
-                // já não vale e não mexe no quadro, no status, no chat nem numa geração nova.
+                // Trocar de repositório ou apagar a ideia no meio da geração: a resposta já não vale
+                // e não mexe no quadro, no status, no chat nem numa geração nova.
                 let cards = try? resultado.get().compactMap { Self.story(de: $0) }
-                let desfecho = sessao.quadro.receber(pedido, cards)
+                let desfecho = ideias.mudar(id) { $0.receberCards(pedido, cards, resumo: resumo) } ?? .descartada
                 if desfecho == .descartada { return }
                 switch resultado {
                 case .success:
                     guard case .substituidos(let total) = desfecho else {
-                        status = String(localized: "O agente não devolveu histórias da ideia")
+                        ideias.mudar(id) { $0.status = String(localized: "O agente não devolveu histórias da ideia") }
                         return
                     }
                     let semNorte = AgenteBrainstorm.repoDo(contexto).map {
                         CardBrainstorm.contexto(repo: $0, norte: contexto.norte).norte == nil
                     } ?? true
-                    status = semNorte
-                        ? "\(total) histórias. Projeto sem norte: crie em Ajustes › Projetos."
-                        : "\(total) histórias ancoradas no norte"
-                    messages.append(.doApp("Histórias da ideia, cada uma com esforço e lane do catálogo. Marque as que seguem."))
+                    ideias.mudar(id) {
+                        $0.status = semNorte
+                            ? "\(total) histórias. Projeto sem norte: crie em Ajustes › Projetos."
+                            : "\(total) histórias ancoradas no norte"
+                        $0.mensagens.append(.doApp("Histórias da ideia, cada uma com esforço e lane do catálogo. Marque as que seguem."))
+                    }
                 case .failure(let error):
-                    precisaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
-                    status = error.localizedDescription
+                    sessao.precisaLogin = FalhaBrainstorm.ehFaltaDeLogin(error)
+                    ideias.mudar(id) { $0.status = error.localizedDescription }
                 }
             }
         }
@@ -1141,125 +1390,90 @@ struct PaginaBrainstorm: View {
     }
 
     private func novaHistoria() {
-        editingStory = UserStory(
+        sessao.abrirFolha(UserStory(
             title: "",
             description: "",
             acceptanceCriteria: [],
             priority: 3, estimate: 3,
             esforco: .medio, lane: lanes.first ?? "claude",
-            approved: false)
-    }
-
-    private func removeStory(_ id: UUID) {
-        stories.removeAll { $0.id == id }
+            approved: false))
     }
 
     private func removerMarcadas() {
-        let antes = stories.count
-        stories.removeAll(where: \.approved)
-        let sairam = antes - stories.count
+        let sairam = sessao.mudar { $0.removerMarcadas() } ?? 0
         status = sairam == 0 ? "Nenhuma marcada" : "\(sairam) card(s) removidos"
     }
 
+    /// Projeto, repositório e cards são os do clique; a ideia continua a mesma se a pessoa abrir outra.
     private func insertApprovedIntoLinear() {
+        guard travaAprovar == nil, let id = sessao.aberta, let projeto = contexto.projeto else { return }
         let approved = stories.filter(\.approved)
-        guard !approved.isEmpty else {
-            status = "Nenhuma aprovada"
-            CentralAvisos.compartilhada.info("Nenhuma história aprovada")
-            return
-        }
-        guard let projeto = projetoAtual else {
-            status = "Cadastre um projeto em Ajustes"
-            CentralAvisos.compartilhada.erro("Sem projeto Linear",
-                                             "Cadastre a pasta e o projeto do Linear em Ajustes › Projetos.")
-            return
-        }
         let projetoID = projeto.projetoID
-        let nomeProjeto = projeto.nome
         // Repositório escolhido: vira a etiqueta `repo:<slug>` do card (FRA-711).
         let slug = contexto.slug
-        let onde = slug.isEmpty ? nomeProjeto : "\(nomeProjeto) · \(slug)"
+        let onde = slug.isEmpty ? projeto.nome : "\(projeto.nome) · \(slug)"
+        let norteAtivo = norteNaConversa
 
-        guard sessao.quadro.iniciarEnvio() else { return }
+        guard ideias.iniciarEnvio(id) else { return }
         status = "Enviando \(approved.count) para \(onde)…"
 
-        Task {
+        Task { @MainActor in
             let ids: IdsBrainstorm
             do {
                 ids = try await Self.idsGarantidos(
                     projetoID: projetoID, lanes: Set(approved.map(\.lane)).sorted(),
                     repos: slug.isEmpty ? [] : [slug])
             } catch {
-                await MainActor.run {
-                    sessao.quadro.terminarEnvio()
-                    status = "Falha no envio"
-                    CentralAvisos.compartilhada.erro("Nada foi criado", error.localizedDescription)
-                }
+                ideias.terminarEnvio(id)
+                ideias.mudar(id) { $0.status = "Falha no envio" }
+                CentralAvisos.compartilhada.erro("Nada foi criado", error.localizedDescription)
                 return
             }
-            let stateTodo = ids.todo
-            guard !stateTodo.isEmpty else {
-                await MainActor.run {
-                    sessao.quadro.terminarEnvio()
-                    status = "Linear sem estado Todo"
-                    CentralAvisos.compartilhada.erro("IDs do Linear incompletos",
-                                                     "O time do projeto não tem o estado Todo. Confira as colunas no Linear.")
-                }
+            guard !ids.todo.isEmpty else {
+                ideias.terminarEnvio(id)
+                ideias.mudar(id) { $0.status = "Linear sem estado Todo" }
+                CentralAvisos.compartilhada.erro("IDs do Linear incompletos",
+                                                 "O time do projeto não tem o estado Todo. Confira as colunas no Linear.")
                 return
             }
-
-            var okIds: [UUID] = []
-            var falhas: [String] = []
-            for s in approved {
-                var labelIds: [String] = []
-                if let e = ids.esforco[s.esforco.rawValue] { labelIds.append(e) }
-                if let l = ids.lanes[s.lane] { labelIds.append(l) }
-                if labelIds.count < 2 {
-                    falhas.append("\(s.title): faltam IDs de \(s.esforco.rawValue)/\(s.lane)")
-                    continue
+            let resumo = await EnvioDeCards.enviar(ideia: id, cards: approved.map(\.id), em: ideias) { s in
+                // O card pode ter sido editado depois do clique.
+                guard s.faltando(norteAtivo: norteAtivo).isEmpty else {
+                    return .naoCriado(String(localized: "o card ficou incompleto"))
                 }
-                if !slug.isEmpty {
-                    // Sem a etiqueta o card cairia no repositório principal: melhor não criar.
-                    guard let repoID = ids.repos[slug] else {
-                        falhas.append("\(s.title): a etiqueta repo:\(slug) não existe no Linear")
-                        continue
-                    }
-                    labelIds.append(repoID)
-                }
-                let input: [String: Any] = [
-                    "title": s.title,
-                    "description": s.descricaoLinear,
-                    "projectId": projetoID,
-                    "teamId": ids.time,
-                    "stateId": stateTodo,
-                    "priority": min(max(s.priority, 1), 4),
-                    "estimate": s.estimate,
-                    "labelIds": labelIds,
-                ]
-                do {
-                    try await Self.criarIssue(input: input)
-                    okIds.append(s.id)
-                } catch {
-                    falhas.append("\(s.title): \(error.localizedDescription)")
-                }
+                return await Self.criarCard(s, projetoID: projetoID, slug: slug, ids: ids)
             }
+            contarEnvio(resumo, de: id, onde: onde)
+        }
+    }
 
-            await MainActor.run {
-                sessao.quadro.terminarEnvio()
-                if !okIds.isEmpty {
-                    let enviados = Set(okIds)
-                    stories.removeAll { enviados.contains($0.id) }
-                    status = falhas.isEmpty
-                        ? "\(okIds.count) cards no Linear · \(onde)"
-                        : "\(okIds.count) ok, \(falhas.count) falha(s) · \(onde)"
-                    CentralAvisos.compartilhada.ok(
-                        "\(okIds.count) card(s) no Linear",
-                        falhas.isEmpty ? "Projeto: \(onde)" : falhas.joined(separator: "\n"))
-                } else {
-                    status = "Falha no envio"
-                    CentralAvisos.compartilhada.erro("Nada foi criado", falhas.joined(separator: "\n"))
-                }
+    private func contarEnvio(_ r: ResumoEnvio, de id: UUID, onde: String) {
+        var linhas = r.naoCriados.map { "\($0.titulo): \($0.motivo)" }
+        if !r.incertos.isEmpty {
+            linhas.append(String(localized: "Podem já estar no Linear:"))
+            linhas += r.incertos.map { "\($0.titulo): \($0.motivo)" }
+        }
+        let parou = r.parou.map { String(localized: "O envio parou antes do fim: \($0)") }
+        if let parou { linhas.append(parou) }
+        let detalhe = linhas.joined(separator: "\n")
+        let feitos = r.criados.count
+        if feitos > 0 {
+            let falhas = r.naoCriados.count + r.incertos.count
+            ideias.mudar(id) {
+                $0.status = parou ?? (falhas == 0 ? "\(feitos) cards no Linear · \(onde)"
+                    : "\(feitos) ok, \(falhas) falha(s) · \(onde)")
             }
+            if parou == nil {
+                CentralAvisos.compartilhada.ok("\(feitos) card(s) no Linear", detalhe.isEmpty ? "Projeto: \(onde)" : detalhe)
+            } else {
+                CentralAvisos.compartilhada.erro("\(feitos) card(s) no Linear", detalhe)
+            }
+        } else if !linhas.isEmpty {
+            ideias.mudar(id) { $0.status = "Falha no envio" }
+            CentralAvisos.compartilhada.erro(
+                r.incertos.isEmpty ? "Nada foi criado" : String(localized: "O Linear não confirmou os cards"), detalhe)
+        } else {
+            ideias.mudar(id) { $0.status = nil }
         }
     }
 
@@ -1279,7 +1493,7 @@ struct PaginaBrainstorm: View {
     /// dispatcher (`linear_ids.garantir`): cache do projeto, depois a API pelo nome, e cria o que
     /// não existir. Antes o app lia só o cache: uma lane sem id (ou um projeto novo, sem cache)
     /// fazia o envio inteiro parar em «Falha no envio».
-    private static func idsGarantidos(projetoID: String, lanes: [String],
+    private nonisolated static func idsGarantidos(projetoID: String, lanes: [String],
                                       repos: [String] = []) async throws -> IdsBrainstorm {
         let pasta = try pastaDoProxy()
         let payload = try JSONSerialization.data(withJSONObject: ["projeto": projetoID, "lanes": lanes,
@@ -1316,15 +1530,43 @@ struct PaginaBrainstorm: View {
                              repos: raiz["repos"] as? [String: String] ?? [:])
     }
 
-    private static func criarIssue(input: [String: Any]) async throws {
-        let data = try await pedirProxy(op: "criar_issue", variaveis: ["input": input])
-        let criado = data["issueCreate"] as? [String: Any]
-        if criado?["success"] as? Bool == false {
-            throw ErroLinear.resposta("O Linear não criou o card")
+    private nonisolated static func criarCard(_ s: UserStory, projetoID: String, slug: String,
+                                              ids: IdsBrainstorm) async -> ResultadoEnvio {
+        var labelIds: [String] = []
+        if let e = ids.esforco[s.esforco.rawValue] { labelIds.append(e) }
+        if let l = ids.lanes[s.lane] { labelIds.append(l) }
+        if labelIds.count < 2 { return .naoCriado("faltam IDs de \(s.esforco.rawValue)/\(s.lane)") }
+        if !slug.isEmpty {
+            // Sem a etiqueta o card cairia no repositório principal: melhor não criar.
+            guard let repoID = ids.repos[slug] else {
+                return .naoCriado("a etiqueta repo:\(slug) não existe no Linear")
+            }
+            labelIds.append(repoID)
+        }
+        return await criarIssue(input: [
+            "title": s.title,
+            "description": s.descricaoLinear,
+            "projectId": projetoID,
+            "teamId": ids.time,
+            "stateId": ids.todo,
+            "priority": min(max(s.priority, 1), 4),
+            "estimate": s.estimate,
+            "labelIds": labelIds,
+        ])
+    }
+
+    private nonisolated static func criarIssue(input: [String: Any]) async -> ResultadoEnvio {
+        do {
+            return .de(resposta: try await pedirProxy(op: "criar_issue", variaveis: ["input": input]))
+        } catch ErroLinear.resposta(let motivo) {
+            return .de(erro: motivo)
+        } catch {
+            // Só o início do processo falha com outro tipo de erro: o pedido não saiu.
+            return .naoCriado(error.localizedDescription)
         }
     }
 
-    private static func pedirProxy(op: String, variaveis: [String: Any]) async throws -> [String: Any] {
+    private nonisolated static func pedirProxy(op: String, variaveis: [String: Any]) async throws -> [String: Any] {
         let pasta = try pastaDoProxy()
         let payload = try JSONSerialization.data(withJSONObject: ["op": op, "variaveis": variaveis])
         guard let payloadTexto = String(data: payload, encoding: .utf8) else {
@@ -1355,7 +1597,7 @@ struct PaginaBrainstorm: View {
     }
 
     /// Pasta com os módulos do plano de controle (`proxy_linear.py` é o marcador).
-    private static func pastaDoProxy() throws -> URL {
+    private nonisolated static func pastaDoProxy() throws -> URL {
         let candidatos: [URL] = [
             ScriptsDoBundle.modulosAssinados(),
             Bundle.main.resourceURL?.appendingPathComponent("controle/gasto_lanes"),
@@ -1372,7 +1614,7 @@ struct PaginaBrainstorm: View {
 
     /// Roda um script Python com a pasta dos módulos e um JSON de argumento. O script devolve
     /// `{"ok": true, ...}` ou `{"ok": false, "erro": "..."}` — o erro vai para a tela.
-    private static func executarPython(_ script: String, pasta: URL, argumento: String) throws -> [String: Any] {
+    private nonisolated static func executarPython(_ script: String, pasta: URL, argumento: String) throws -> [String: Any] {
         let processo = Process()
         processo.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
         processo.arguments = ["-c", script, pasta.path, argumento]
@@ -1399,18 +1641,9 @@ struct PaginaBrainstorm: View {
 enum AgenteBrainstorm {
     typealias Falha = FalhaBrainstorm
 
-    /// CLI que já respondeu neste processo, e o id da sessão dele nesse repositório.
-    /// Chat, reescrita e histórias guardam sessões separadas.
-    private struct Memoria {
-        var repo: String
-        var cli: String
-        var sessao: String?
-    }
-
     private static let trava = NSLock()
-    private static var memoriaConversa: Memoria?
-    private static var memoriaReescrita: Memoria?
-    private static var memoriaHistorias: Memoria?
+    /// Por ideia e papel: duas ideias do mesmo projeto não dividem conversa. Só com a `trava`.
+    private static var sessoes = SessoesAgente()
     /// Se o Claude entra nas próximas perguntas. Só se lê e muda com a `trava`.
     private static var presencaClaude = PresencaClaude()
 
@@ -1427,7 +1660,14 @@ enum AgenteBrainstorm {
         return URL(fileURLWithPath: caminho, isDirectory: true)
     }
 
-    static func responder(mensagem: String, ideia: String, historias: [String],
+    /// Ideia apagada: a sessão dela não serve a mais ninguém.
+    static func esquecer(ideia: UUID) {
+        trava.lock()
+        defer { trava.unlock() }
+        sessoes.esquecer(ideia: ideia)
+    }
+
+    static func responder(id: UUID, mensagem: String, ideia: String, historias: [String],
                           historico: [ChatMessage], contexto: ContextoBrainstorm) async throws -> String {
         guard let repo = repoDo(contexto) else { throw Falha.semRepo }
         let fala = historico.map { (agente: $0.isAgent, texto: $0.paraAgente) }
@@ -1446,7 +1686,7 @@ enum AgenteBrainstorm {
                 do {
                     cont.resume(returning: try responderSync(repo: repo, preferida: preferida,
                                                               completo: completo, curto: curto,
-                                                              papel: .conversa))
+                                                              papel: .conversa, id: id))
                 } catch {
                     cont.resume(throwing: error)
                 }
@@ -1455,7 +1695,7 @@ enum AgenteBrainstorm {
     }
 
     /// Agente à parte: só reescreve a idéia. A sessão dele não é a do chat.
-    static func reescrever(ideia: String, conversa: String, itens: [String],
+    static func reescrever(id: UUID, ideia: String, conversa: String, itens: [String],
                            contexto: ContextoBrainstorm) async throws -> String {
         guard let repo = repoDo(contexto) else { throw Falha.semRepo }
         let pedido = BrainstormCLI.promptReescrita(ideia: ideia, conversa: conversa, itens: itens)
@@ -1465,7 +1705,7 @@ enum AgenteBrainstorm {
                 do {
                     let bruto = try responderSync(repo: repo, preferida: preferida,
                                                    completo: pedido, curto: pedido,
-                                                   papel: .reescrita)
+                                                   papel: .reescrita, id: id)
                     cont.resume(returning: BrainstormCLI.textoReescrito(bruto))
                 } catch {
                     cont.resume(throwing: error)
@@ -1476,7 +1716,7 @@ enum AgenteBrainstorm {
 
     /// Agente à parte: quebra a idéia em histórias e só aceita pares lane/esforço do catálogo.
     /// O norte e o mapa são os do projeto do contexto.
-    static func gerarHistorias(ideia: String, etiquetas: [BrainstormCLI.EtiquetaLane],
+    static func gerarHistorias(id: UUID, ideia: String, etiquetas: [BrainstormCLI.EtiquetaLane],
                                contexto: ContextoBrainstorm) async throws -> [BrainstormCLI.HistoriaGerada] {
         guard let repo = repoDo(contexto) else { throw Falha.semRepo }
         let ctx = CardBrainstorm.contexto(repo: repo, norte: contexto.norte)
@@ -1487,7 +1727,7 @@ enum AgenteBrainstorm {
                 do {
                     let bruto = try responderSync(repo: repo, preferida: preferida,
                                                    completo: pedido, curto: pedido,
-                                                   papel: .historias)
+                                                   papel: .historias, id: id)
                     cont.resume(returning: BrainstormCLI.historias(de: bruto, etiquetas: etiquetas))
                 } catch {
                     cont.resume(throwing: error)
@@ -1524,8 +1764,8 @@ enum AgenteBrainstorm {
     /// Uma resposta, um CLI. O outro só entra se o primeiro não tem sessão ou recusou
     /// o comando. Erro depois de rodar não dispara outro agente.
     private static func responderSync(repo: URL, preferida: String, completo: String, curto: String,
-                                      papel: BrainstormCLI.Papel) throws -> String {
-        let foto = lerMemoria(repo: repo.path, papel: papel)
+                                      papel: BrainstormCLI.Papel, id: UUID? = nil) throws -> String {
+        let foto = lerMemoria(repo: repo.path, papel: papel, id: id)
         let ordem = BrainstormCLI.fila(preferida: preferida, escolhida: foto.cli, claudeFora: foto.claudeFora)
         var ultima: Error = Falha.semClaude
         var pediuLogin = false
@@ -1541,12 +1781,12 @@ enum AgenteBrainstorm {
             let sessao = foto.cli == cli ? foto.sessao : nil
             do {
                 return try umaVez(cli: cli, bin: bin, repo: repo,
-                                  prompt: sessao == nil ? completo : curto, sessao: sessao, papel: papel)
+                                  prompt: sessao == nil ? completo : curto, sessao: sessao, papel: papel, id: id)
             } catch {
                 switch classificar(error, tinhaSessao: sessao != nil) {
                 case .recomecar:
                     do {
-                        return try umaVez(cli: cli, bin: bin, repo: repo, prompt: completo, sessao: nil, papel: papel)
+                        return try umaVez(cli: cli, bin: bin, repo: repo, prompt: completo, sessao: nil, papel: papel, id: id)
                     } catch {
                         ultima = error
                         if ehSemLogin(error) {
@@ -1575,10 +1815,10 @@ enum AgenteBrainstorm {
     }
 
     private static func umaVez(cli: String, bin: String, repo: URL, prompt: String, sessao: String?,
-                               papel: BrainstormCLI.Papel) throws -> String {
+                               papel: BrainstormCLI.Papel, id conversa: UUID?) throws -> String {
         let saida = try executar(cli: cli, bin: bin, repo: repo, prompt: prompt, sessao: sessao, papel: papel)
         let id = BrainstormCLI.sessaoUtil(saida.sessao) ?? BrainstormCLI.sessaoUtil(sessao)
-        lembrar(repo: repo.path, cli: cli, sessao: id, papel: papel)
+        lembrar(repo: repo.path, cli: cli, sessao: id, papel: papel, id: conversa)
         return saida.texto
     }
 
@@ -1732,34 +1972,19 @@ enum AgenteBrainstorm {
         return semSessao(texto) || compacto.contains("\"loggedin\":false")
     }
 
-    private static func lerMemoria(repo: String, papel: BrainstormCLI.Papel) -> (cli: String?, sessao: String?, claudeFora: Bool) {
+    private static func lerMemoria(repo: String, papel: BrainstormCLI.Papel,
+                                   id: UUID?) -> (cli: String?, sessao: String?, claudeFora: Bool) {
         trava.lock()
         defer { trava.unlock() }
-        let guardada = memoria(papel)
-        let mesmo = guardada?.repo == repo
-        return (mesmo ? guardada?.cli : nil, mesmo ? guardada?.sessao : nil, presencaClaude.fora)
+        let guardada = id.flatMap { sessoes.ler(ideia: $0, papel: papel, pasta: repo) }
+        return (guardada?.cli, guardada?.sessao, presencaClaude.fora)
     }
 
-    private static func lembrar(repo: String, cli: String, sessao: String?, papel: BrainstormCLI.Papel) {
+    private static func lembrar(repo: String, cli: String, sessao: String?, papel: BrainstormCLI.Papel, id: UUID?) {
         trava.lock()
         defer { trava.unlock() }
         if cli == "claude" { presencaClaude.respondeu() }
-        let nova = Memoria(repo: repo, cli: cli, sessao: BrainstormCLI.sessaoUtil(sessao))
-        switch papel {
-        case .conversa: memoriaConversa = nova
-        case .reescrita: memoriaReescrita = nova
-        case .historias: memoriaHistorias = nova
-        case .norte: break  // o norte não retoma sessão
-        }
-    }
-
-    private static func memoria(_ papel: BrainstormCLI.Papel) -> Memoria? {
-        switch papel {
-        case .conversa: return memoriaConversa
-        case .reescrita: return memoriaReescrita
-        case .historias: return memoriaHistorias
-        case .norte: return nil
-        }
+        if let id { sessoes.lembrar(ideia: id, papel: papel, pasta: repo, cli: cli, sessao: sessao) }
     }
 
     /// Claude sem login ou comando recusado: a sessão guardada dele não serve mais.
@@ -1767,9 +1992,7 @@ enum AgenteBrainstorm {
         trava.lock()
         defer { trava.unlock() }
         motivo(&presencaClaude)
-        if memoriaConversa?.cli == "claude" { memoriaConversa = nil }
-        if memoriaReescrita?.cli == "claude" { memoriaReescrita = nil }
-        if memoriaHistorias?.cli == "claude" { memoriaHistorias = nil }
+        sessoes.esquecerClaude()
     }
 
     private static func ehSemLogin(_ erro: Error) -> Bool {
@@ -1800,69 +2023,62 @@ enum AgenteBrainstorm {
     }
 }
 
-// MARK: - Modelos
+// MARK: - Desfazer
 
-struct ChatMessage: Identifiable {
-    let id = UUID()
-    let isAgent: Bool
-    let text: String
-    /// O texto em português quando o balão mostra a tradução dele.
-    var original: String?
-    var itens: [String] = []
-    var itensUsados: Set<String> = []
+/// Entrega ao binding o texto que Desfazer e Refazer puseram no `TextEditor` da frente.
+///
+/// O campo do AppKit só avisa o SwiftUI dessa mudança com o foco nele e a janela na frente. Com o
+/// foco em outro lugar, ⌘Z muda a caixa mesmo assim, e o texto da tela não seria o salvo.
+private struct AvisaODesfazer: NSViewRepresentable {
+    @Binding var texto: String
 
-    /// Fala do próprio app: na tela, no idioma dela; para o agente, em português.
-    static func doApp(_ texto: LocalizedStringResource) -> ChatMessage {
-        ChatMessage(isAgent: true, text: String(localized: texto), original: texto.key)
+    func makeNSView(context: Context) -> Marca { Marca() }
+
+    func updateNSView(_ marca: Marca, context: Context) {
+        marca.entregar = { if texto != $0 { texto = $0 } }
     }
 
-    /// O que entra na conversa enviada ao agente.
-    var paraAgente: String { original ?? text }
-}
+    /// Fica atrás do campo, do mesmo tamanho: é como o acha entre os outros da página.
+    final class Marca: NSView {
+        var entregar: (String) -> Void = { _ in }
+        private var antes: (campo: NSTextView, texto: String)?
 
-/// Esforço do card — mesmos nomes do grupo Linear `esforco` / dispatcher.
-enum EsforcoHistoria: String, CaseIterable, Identifiable, Hashable {
-    case baixo, medio, alto
-    var id: String { rawValue }
-    var rotuloTag: String {
-        switch self {
-        case .baixo: return "baixo"
-        case .medio: return "medio"
-        case .alto: return "alto"
+        init() {
+            super.init(frame: .zero)
+            let central = NotificationCenter.default
+            for nome in [Notification.Name.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange] {
+                central.addObserver(self, selector: #selector(vaiMudar), name: nome, object: nil)
+            }
+            for nome in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                central.addObserver(self, selector: #selector(mudou), name: nome, object: nil)
+            }
         }
-    }
-}
 
-struct UserStory: Identifiable, Hashable {
-    var id = UUID()
-    var title: String
-    var description: String
-    var acceptanceCriteria: [String]
-    var priority: Int
-    var estimate: Int
-    var esforco: EsforcoHistoria
-    var lane: String
-    var approved: Bool = false
-    // Contrato do card (PRD do norte, fase 2).
-    var objetivo: String = ""
-    var norteServido: String = ""
-    var prova: String = ""
-    var foraDeEscopo: [String] = []
-    var arquivos: [String] = []
-    var dependencias: [String] = []
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("sem storyboard") }
 
-    /// O que falta para aprovar. Vazio = completo.
-    func faltando(norteAtivo: Bool) -> [CardBrainstorm.Falta] {
-        CardBrainstorm.faltando(objetivo: objetivo, aceite: acceptanceCriteria, foraDeEscopo: foraDeEscopo,
-                                norteServido: norteServido, norteAtivo: norteAtivo)
-    }
+        @objc private func vaiMudar(_ aviso: Notification) { antes = campo(de: aviso).map { ($0, $0.string) } }
 
-    /// Texto que vai para o Linear: o único que o agente da lane lê.
-    var descricaoLinear: String {
-        CardBrainstorm.corpo(objetivo: objetivo, norteServido: norteServido, historia: description,
-                             aceite: acceptanceCriteria, prova: prova, foraDeEscopo: foraDeEscopo,
-                             arquivos: arquivos, dependencias: dependencias,
-                             esforco: esforco.rawValue, lane: lane)
+        /// Só o que este desfazer mudou: o gerenciador é da janela inteira.
+        @objc private func mudou(_ aviso: Notification) {
+            defer { antes = nil }
+            guard let antes, (aviso.object as? UndoManager) === undoManager, antes.campo.string != antes.texto else { return }
+            entregar(antes.campo.string)
+        }
+
+        private func campo(de aviso: Notification) -> NSTextView? {
+            guard let gerente = aviso.object as? UndoManager, gerente === undoManager else { return nil }
+            func campos(_ v: NSView) -> [NSTextView] {
+                if let t = v as? NSTextView { return t.isFieldEditor ? [] : [t] }
+                return v.subviews.flatMap(campos)
+            }
+            let todos = window?.contentView.map(campos) ?? []
+            let molduras = todos.map { t in
+                let moldura: NSView = t.enclosingScrollView ?? t
+                return moldura.convert(moldura.bounds, to: nil)
+            }
+            return CampoDaMarca.indice(marca: convert(bounds, to: nil), molduras: molduras).map { todos[$0] }
+        }
     }
 }
 
@@ -1933,6 +2149,7 @@ struct EditStorySheet: View {
 
     private func editor(_ texto: Binding<String>, altura: CGFloat) -> some View {
         TextEditor(text: texto)
+            .background(AvisaODesfazer(texto: texto))
             .fontePainel(12)
             .frame(minHeight: altura)
             .padding(6)

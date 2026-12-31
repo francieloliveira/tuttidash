@@ -46,14 +46,11 @@ final class EstadoWizardNorte: ObservableObject {
     @Published var escolhaOllama: OllamaWizard.Escolha?
     @Published var baixando: Double?
 
-    /// `projetos`: o cadastro gravado, para saber de qual projeto é a ideia do Brainstorm.
-    init(projeto: ProjetoCadastro, projetos: [ProjetoCadastro], aoGravar: @escaping () -> Void) {
+    init(projeto: ProjetoCadastro, aoGravar: @escaping () -> Void) {
         self.projeto = projeto
         self.aoGravar = aoGravar
-        // O esboço que está no Brainstorm deste projeto já é a ideia: o dono não digita de novo.
-        let brainstorm = SessaoBrainstorm.compartilhada
-        ideia = ContextoBrainstorm.ideia(brainstorm.ideaSummary, para: projeto, em: projetos,
-                                         escolhido: brainstorm.projetoEscolhido)
+        // A ideia aberta no Brainstorm, se for deste projeto: o dono não digita de novo.
+        ideia = (SessaoBrainstorm.viva?.atual).map { ContextoBrainstorm.ideia($0, para: projeto) } ?? ""
     }
 
     var repo: URL {
