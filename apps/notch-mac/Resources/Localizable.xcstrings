@@ -1461,6 +1461,22 @@
         }
       }
     },
+    "Claude conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude connected"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude conectado"
+          }
+        }
+      }
+    },
     "Clique para abrir o login no Terminal" : {
 
     },
@@ -2168,6 +2184,22 @@
     },
     "Entrar de novo" : {
 
+    },
+    "Entrar de novo ou trocar de conta…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in again or switch accounts…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar de novo ou trocar de conta…"
+          }
+        }
+      }
     },
     "Entrar no %@" : {
 
@@ -3990,6 +4022,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Claude está sem login e o OpenCode não respondeu. Clique em «Entrar no Claude» para fazer o login."
+          }
+        }
+      }
+    },
+    "O Claude tem login neste Mac. O menu abre o Terminal para entrar de novo ou trocar de conta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is signed in on this Mac. The menu opens Terminal to sign in again or switch accounts."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Claude tem login neste Mac. O menu abre o Terminal para entrar de novo ou trocar de conta."
           }
         }
       }

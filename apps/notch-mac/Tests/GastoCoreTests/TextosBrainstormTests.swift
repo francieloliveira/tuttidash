@@ -29,7 +29,7 @@ final class TextosBrainstormTests: XCTestCase {
         }
         let semClique = chamadas.filter { !$0.texto.hasPrefix("Button") }
         XCTAssertEqual(semClique.map(\.texto), [], "erro não abre o Terminal")
-        XCTAssertEqual(chamadas.map(\.arquivo).sorted(), ["PaginaBrainstorm.swift", "WizardNorte.swift"])
+        XCTAssertEqual(chamadas.map(\.arquivo).sorted(), ["PaginaBrainstorm.swift", "PaginaBrainstorm.swift", "WizardNorte.swift"])
     }
 
     /// O efeito mora em `abrirLogin()`: vale para o Brainstorm e para o assistente do norte.
